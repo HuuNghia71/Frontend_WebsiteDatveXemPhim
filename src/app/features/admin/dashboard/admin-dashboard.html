@@ -1,0 +1,43 @@
+<div class="dashboard-page">
+  <header class="topbar">
+    <div class="brand">CINEMA ADMIN</div>
+    <div class="user-actions">
+      <span class="user-pill">
+        {{ admin()?.tenDangNhap }} ({{ admin()?.vaiTro }})
+      </span>
+      <button type="button" class="logout-btn" (click)="logout()">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="welcome-card">
+      <h1>Xin chào, {{ admin()?.tenDangNhap }}!</h1>
+      <p>Bạn đã đăng nhập thành công vào trang quản trị Website Đặt Vé Xem Phim.</p>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">ID Tài khoản</span>
+          <strong>#{{ admin()?.taiKhoanId }}</strong>
+        </div>
+        <div class="info-item">
+          <span class="label">Email</span>
+          <strong>{{ admin()?.email }}</strong>
+        </div>
+        <div class="info-item">
+          <span class="label">Vai trò</span>
+          <strong>{{ admin()?.vaiTro }}</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="verify-btn" (click)="verifyToken()">
+          Kiểm tra xác thực JWT (/api/auth/admin/me)
+        </button>
+      </div>
+
+      @if (verifyMessage()) {
+        <div class="verify-result">{{ verifyMessage() }}</div>
+      }
+    </div>
+  </main>
+</div>

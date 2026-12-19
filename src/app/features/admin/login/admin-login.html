@@ -1,0 +1,58 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="brand-badge">CINEMA ADMIN</div>
+      <h1>Đăng nhập quản trị</h1>
+      <p>Hệ thống quản lý đặt vé xem phim</p>
+    </div>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form" novalidate>
+      @if (errorMessage()) {
+        <div class="error-banner" role="alert">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <div class="form-group">
+        <label for="tenDangNhap">Tên đăng nhập</label>
+        <input
+          id="tenDangNhap"
+          type="text"
+          formControlName="tenDangNhap"
+          placeholder="Nhập tên đăng nhập (VD: admin)"
+          autocomplete="username"
+        />
+        @if (loginForm.controls.tenDangNhap.touched && loginForm.controls.tenDangNhap.invalid) {
+          <span class="field-error">Vui lòng nhập tên đăng nhập.</span>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="matKhau">Mật khẩu</label>
+        <div class="password-wrapper">
+          <input
+            id="matKhau"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="matKhau"
+            placeholder="Nhập mật khẩu"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="toggle-btn"
+            (click)="togglePassword()"
+          >
+            {{ showPassword() ? 'Ẩn' : 'Hiện' }}
+          </button>
+        </div>
+        @if (loginForm.controls.matKhau.touched && loginForm.controls.matKhau.invalid) {
+          <span class="field-error">Vui lòng nhập mật khẩu.</span>
+        }
+      </div>
+
+      <button type="submit" class="submit-btn" [disabled]="isLoading()">
+        {{ isLoading() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
+      </button>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,122 @@
+.dashboard-page {
+  min-height: 100vh;
+  background: #0b0f19;
+  color: #f9fafb;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  background: #111827;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+  .brand {
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fb7185;
+  }
+
+  .user-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .user-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #1f2937;
+    font-size: 13px;
+    color: #e5e7eb;
+  }
+
+  .logout-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    background: transparent;
+    color: #fca5a5;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(239, 68, 68, 0.15);
+    }
+  }
+}
+
+.content {
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.welcome-card {
+  padding: 28px;
+  border-radius: 16px;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+
+  h1 {
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+
+  p {
+    color: #9ca3af;
+    margin-bottom: 24px;
+  }
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+
+  .info-item {
+    padding: 16px;
+    border-radius: 12px;
+    background: #1f2937;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    .label {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    strong {
+      font-size: 15px;
+      color: #f9fafb;
+    }
+  }
+}
+
+.verify-btn {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #e11d48;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 0.92;
+  }
+}
+
+.verify-result {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+  font-size: 14px;
+}
