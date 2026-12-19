@@ -1,43 +1,268 @@
-<div class="dashboard-page">
-  <header class="topbar">
-    <div class="brand">CINEMA ADMIN</div>
-    <div class="user-actions">
-      <span class="user-pill">
-        {{ admin()?.tenDangNhap }} ({{ admin()?.vaiTro }})
-      </span>
-      <button type="button" class="logout-btn" (click)="logout()">Đăng xuất</button>
-    </div>
-  </header>
+<main class="dashboard-grid">
+  <!-- Center Column (8 cols) -->
+  <div class="center-col">
+    <!-- 3 Compact KPIs -->
+    <section aria-label="Chỉ số nhanh" class="kpi-grid">
+      @for (kpi of kpis; track kpi.label) {
+        <article class="kpi-card">
+          <div class="kpi-row">
+            <span class="kpi-label">{{ kpi.label }}</span>
+            <span
+              class="kpi-period"
+              [class.kpi-period--accent]="kpi.trendType === 'positive'"
+            >
+              {{ kpi.period }}
+            </span>
+          </div>
+          <div class="kpi-row kpi-row--value">
+            <span class="kpi-value tabular-nums">{{ kpi.value }}</span>
+            <span
+              class="kpi-trend"
+              [class.kpi-trend--positive]="kpi.trendType === 'positive'"
+              [class.kpi-trend--negative]="kpi.trendType === 'negative'"
+            >
+              {{ kpi.trend }}
+            </span>
+          </div>
+        </article>
+      }
+    </section>
 
-  <main class="content">
-    <div class="welcome-card">
-      <h1>Xin chào, {{ admin()?.tenDangNhap }}!</h1>
-      <p>Bạn đã đăng nhập thành công vào trang quản trị Website Đặt Vé Xem Phim.</p>
+    <!-- Cinematic Hero Movie Banner -->
+    <section aria-label="Phim nổi bật trực tiếp" class="hero-banner">
+      <img
+        [src]="currentHero().bannerUrl"
+        [alt]="currentHero().eyebrow"
+        class="hero-bg"
+      />
+      <div class="hero-scrim"></div>
 
-      <div class="info-grid">
-        <div class="info-item">
-          <span class="label">ID Tài khoản</span>
-          <strong>#{{ admin()?.taiKhoanId }}</strong>
+      <div class="hero-content">
+        <div class="hero-info">
+          <span class="hero-eyebrow">{{ currentHero().eyebrow }}</span>
+          <p class="hero-subtitle">{{ currentHero().subtitle }}</p>
+          <p class="hero-figure tabular-nums">{{ currentHero().liveRevenue }}</p>
+          <div class="hero-cta-wrap">
+            <a routerLink="/admin/suat-chieu" class="hero-cta-btn">
+              <span class="material-symbols-outlined" aria-hidden="true">ios_share</span>
+              <span>Xem suất chiếu</span>
+            </a>
+          </div>
         </div>
-        <div class="info-item">
-          <span class="label">Email</span>
-          <strong>{{ admin()?.email }}</strong>
-        </div>
-        <div class="info-item">
-          <span class="label">Vai trò</span>
-          <strong>{{ admin()?.vaiTro }}</strong>
+
+        <div class="hero-nav">
+          <button
+            type="button"
+            class="hero-arrow-btn"
+            aria-label="Phim trước"
+            (click)="prevHero()"
+          >
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <button
+            type="button"
+            class="hero-arrow-btn"
+            aria-label="Phim tiếp theo"
+            (click)="nextHero()"
+          >
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
         </div>
       </div>
+    </section>
 
-      <div class="actions">
-        <button type="button" class="verify-btn" (click)="verifyToken()">
-          Kiểm tra xác thực JWT (/api/auth/admin/me)
+    <!-- Seating Report & Visual Seat Map -->
+    <section aria-label="Báo cáo phòng chiếu và sơ đồ ghế" class="surface-card">
+      <div class="card-header">
+        <h2 class="section-title">Báo cáo sơ đồ ghế</h2>
+        <select
+          aria-label="Chọn chi nhánh rạp"
+          class="branch-select"
+          [(ngModel)]="selectedBranch"
+        >
+          @for (branch of branches; track branch) {
+            <option [value]="branch">{{ branch }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Room Filter Tabs -->
+      <div role="tablist" aria-label="Lọc phòng chiếu" class="room-tabs">
+        @for (tab of roomTabs; track tab.key) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === tab.key"
+            class="room-tab"
+            [class.room-tab--active]="activeTab() === tab.key"
+            (click)="selectRoomTab(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+
+      <!-- Studio Card + Next Studio -->
+      <div class="seating-layout">
+        <div class="studio-card">
+          <div class="studio-header">
+            <div class="studio-title-wrap">
+              <span class="material-symbols-outlined studio-icon" aria-hidden="true">
+                meeting_room
+              </span>
+              <span class="studio-title">{{ currentRoom().roomName }}</span>
+            </div>
+            <span class="studio-time">{{ currentRoom().showtimeLabel }}</span>
+          </div>
+
+          <div class="studio-body">
+            <!-- Movie Poster -->
+            <div class="studio-poster">
+              <img
+                [src]="currentRoom().posterUrl"
+                [alt]="'Poster phim ' + currentRoom().movieTitle"
+                class="poster-img"
+              />
+              <div class="poster-overlay">
+                <p class="poster-title">{{ currentRoom().movieTitle }}</p>
+                <p class="poster-duration">{{ currentRoom().durationLabel }}</p>
+              </div>
+            </div>
+
+            <!-- Visual 5x8 Seat Matrix -->
+            <div class="seat-map-panel">
+              <div class="screen-wrap">
+                <div class="screen-bar"></div>
+                <span class="screen-label">Màn hình chiếu</span>
+              </div>
+
+              <div class="seat-matrix" role="img" [attr.aria-label]="'Sơ đồ ghế ' + currentRoom().roomName">
+                @for (seat of currentRoom().seats; track $index) {
+                  <span
+                    class="seat-cell"
+                    [class.seat-cell--sold]="seat === 'sold'"
+                    [class.seat-cell--holding]="seat === 'holding'"
+                    [class.seat-cell--empty]="seat === 'empty'"
+                    [title]="getSeatLabel($index, seat)"
+                  ></span>
+                }
+              </div>
+
+              <div class="seat-legend">
+                <span class="legend-item">
+                  <span class="legend-swatch seat-cell--empty"></span>
+                  <span>Trống</span>
+                </span>
+                <span class="legend-item">
+                  <span class="legend-swatch seat-cell--sold"></span>
+                  <span>Đã bán</span>
+                </span>
+                <span class="legend-item">
+                  <span class="legend-swatch seat-cell--holding"></span>
+                  <span>Đang giữ</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next Studio Button -->
+        <button type="button" class="next-studio-btn" (click)="nextRoom()">
+          <span class="next-studio-label">Phòng tiếp theo</span>
+          <span class="next-studio-circle">
+            <span class="material-symbols-outlined">chevron_right</span>
+          </span>
         </button>
       </div>
+    </section>
+  </div>
 
-      @if (verifyMessage()) {
-        <div class="verify-result">{{ verifyMessage() }}</div>
-      }
-    </div>
-  </main>
-</div>
+  <!-- Right Column (4 cols) -->
+  <aside class="right-col">
+    <!-- Bestselling Movie -->
+    <article class="surface-card">
+      <header class="card-header">
+        <h2 class="section-title">Phim bán chạy</h2>
+        <span class="muted-label">{{ bestseller.period }}</span>
+      </header>
+
+      <div class="bestseller-poster">
+        <img
+          [src]="bestseller.posterUrl"
+          [alt]="'Poster phim bán chạy nhất ' + bestseller.title"
+          class="poster-img"
+        />
+      </div>
+
+      <div class="bestseller-meta">
+        <h3 class="bestseller-title">{{ bestseller.title }}</h3>
+        <p class="bestseller-sub">{{ bestseller.meta }}</p>
+      </div>
+
+      <div class="bestseller-stats">
+        <div class="stat-pill">
+          <span class="material-symbols-outlined stat-icon--primary" aria-hidden="true">
+            confirmation_number
+          </span>
+          <span class="mono-val tabular-nums">{{ bestseller.ticketsSold }}</span>
+        </div>
+        <div class="stat-pill">
+          <span class="material-symbols-outlined stat-icon--secondary" aria-hidden="true">
+            payments
+          </span>
+          <span class="mono-val tabular-nums">{{ bestseller.revenue }}</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Ticket Source Donut Card -->
+    <article class="surface-card">
+      <header class="card-header">
+        <h2 class="section-title">Nguồn đặt vé</h2>
+        <span class="muted-label">{{ ticketSource.period }}</span>
+      </header>
+
+      <div class="donut-wrap">
+        <svg
+          viewBox="0 0 120 120"
+          class="donut-svg"
+          role="img"
+          aria-label="Biểu đồ tỷ lệ vé online và tại quầy"
+        >
+          <circle cx="60" cy="60" r="46" class="donut-track"></circle>
+          <circle
+            cx="60"
+            cy="60"
+            r="46"
+            class="donut-progress"
+            [attr.stroke-dasharray]="ticketSource.strokeDasharray"
+            [attr.stroke-dashoffset]="ticketSource.strokeDashoffset"
+          ></circle>
+        </svg>
+        <div class="donut-center">
+          <span class="donut-total tabular-nums">{{ ticketSource.totalTickets }}</span>
+          <span class="muted-label">Tổng vé</span>
+        </div>
+      </div>
+
+      <div class="source-breakdown">
+        <div class="source-item">
+          <span class="source-label">
+            <span class="source-dot source-dot--primary"></span>
+            <span>Vé Online</span>
+          </span>
+          <span class="mono-val tabular-nums">{{ ticketSource.onlineText }}</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">
+            <span class="source-dot source-dot--muted"></span>
+            <span>Tại quầy</span>
+          </span>
+          <span class="mono-val tabular-nums">{{ ticketSource.counterText }}</span>
+        </div>
+      </div>
+
+      <a routerLink="/admin/don-dat-ve" class="secondary-btn">Xem chi tiết</a>
+    </article>
+  </aside>
+</main>

@@ -1,0 +1,82 @@
+<header class="topbar">
+  <div class="topbar-left">
+    <button
+      type="button"
+      class="menu-mobile-btn"
+      aria-label="Mở menu quản trị"
+      (click)="toggleMobileSidebar.emit()"
+    >
+      <span class="material-symbols-outlined">menu</span>
+    </button>
+
+    <label class="search-box">
+      <span class="material-symbols-outlined search-icon">search</span>
+      <input
+        type="search"
+        [(ngModel)]="searchQuery"
+        placeholder="Tìm phim, suất chiếu, mã đơn..."
+        aria-label="Tìm kiếm nhanh"
+        class="search-input"
+      />
+    </label>
+  </div>
+
+  <div class="topbar-right">
+    <!-- Segmented Light / Dark Toggle -->
+    <div role="group" aria-label="Chọn chế độ giao diện" class="theme-toggle">
+      <button
+        type="button"
+        class="theme-btn"
+        [class.theme-btn--active]="!themeService.isDark()"
+        (click)="themeService.setDarkMode(false)"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">light_mode</span>
+        <span>Sáng</span>
+      </button>
+      <button
+        type="button"
+        class="theme-btn"
+        [class.theme-btn--active]="themeService.isDark()"
+        (click)="themeService.setDarkMode(true)"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        <span>Tối</span>
+      </button>
+    </div>
+
+    <!-- Notification Bell -->
+    <div class="notif-wrapper">
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Thông báo"
+        (click)="toggleNotifications()"
+      >
+        <span class="material-symbols-outlined">notifications</span>
+        <span class="notif-dot"></span>
+      </button>
+
+      @if (showNotifications()) {
+        <div class="notif-dropdown">
+          <div class="notif-header">
+            <span>Thông báo (Mẫu)</span>
+            <button type="button" class="notif-close" (click)="showNotifications.set(false)">
+              Đóng
+            </button>
+          </div>
+          <ul class="notif-list">
+            @for (item of sampleNotifications; track item.id) {
+              <li class="notif-item">
+                <span class="material-symbols-outlined notif-item-icon">{{ item.icon }}</span>
+                <div class="notif-item-body">
+                  <p class="notif-title">{{ item.title }}</p>
+                  <span class="notif-time">{{ item.time }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </div>
+</header>

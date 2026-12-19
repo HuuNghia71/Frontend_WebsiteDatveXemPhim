@@ -1,0 +1,13 @@
+<div class="admin-shell">
+  <app-admin-sidebar
+    [mobileOpen]="mobileSidebarOpen()"
+    (closeMobile)="mobileSidebarOpen.set(false)"
+  />
+
+  <div class="admin-main-shell">
+    <app-admin-topbar (toggleMobileSidebar)="mobileSidebarOpen.set(true)" />
+    <div class="admin-page-outlet">
+      <router-outlet />
+    </div>
+  </div>
+</div>

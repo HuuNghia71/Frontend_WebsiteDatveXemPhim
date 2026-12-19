@@ -1,0 +1,76 @@
+@if (mobileOpen) {
+  <div class="sidebar-backdrop" (click)="closeMobile.emit()"></div>
+}
+
+<aside class="sidebar" [class.sidebar--open]="mobileOpen">
+  <div class="sidebar-top">
+    <!-- Brand -->
+    <div class="brand">
+      <div class="brand-logo">
+        <span class="material-symbols-outlined icon-filled">movie</span>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Cinestar</span>
+        <span class="brand-sub">Quản trị rạp phim</span>
+      </div>
+    </div>
+
+    <!-- Navigation Groups (16 Modules) -->
+    <nav aria-label="Điều hướng quản trị" class="nav-groups">
+      @for (group of navGroups; track group.title) {
+        <div class="nav-group">
+          <p class="nav-group-title">{{ group.title }}</p>
+          @for (item of group.items; track item.route) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="nav-item--active"
+              [routerLinkActiveOptions]="{ exact: item.route === '/admin/dashboard' }"
+              class="nav-item"
+              (click)="onNavClick()"
+            >
+              <span class="nav-item-main">
+                <span class="material-symbols-outlined nav-icon">{{ item.icon }}</span>
+                <span>{{ item.label }}</span>
+              </span>
+              @if (item.badge !== undefined) {
+                <span class="nav-badge tabular-nums" role="status">{{ item.badge }}</span>
+              }
+            </a>
+          }
+        </div>
+      }
+    </nav>
+  </div>
+
+  <!-- Admin Profile Footer -->
+  <div class="admin-footer">
+    <div class="admin-profile">
+      @if (!avatarFailed) {
+        <img
+          [src]="defaultAvatar"
+          alt="Ảnh đại diện quản trị viên"
+          class="avatar-img"
+          (error)="avatarFailed = true"
+        />
+      } @else {
+        <div class="avatar-fallback">
+          {{ (admin()?.tenDangNhap || 'A').slice(0, 1).toUpperCase() }}
+        </div>
+      }
+      <div class="admin-meta">
+        <span class="admin-name">{{ admin()?.tenDangNhap || 'Trần Quốc Bảo' }}</span>
+        <span class="admin-role">Quản trị viên</span>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="logout-icon-btn"
+      title="Đăng xuất"
+      aria-label="Đăng xuất"
+      (click)="logout()"
+    >
+      <span class="material-symbols-outlined">logout</span>
+    </button>
+  </div>
+</aside>
