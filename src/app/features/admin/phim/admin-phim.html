@@ -66,6 +66,31 @@
       </button>
     </div>
 
+    <!-- Pagination (đặt ở giữa phần lọc trạng thái và ô tìm kiếm phim) -->
+    <div role="navigation" aria-label="Phân trang danh sách phim" class="pagination-bar">
+      <button
+        type="button"
+        class="page-nav-btn"
+        aria-label="Trang trước"
+        [disabled]="currentPage() <= 1 || isRefreshing()"
+        (click)="goToPage(currentPage() - 1)"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+      </button>
+      <span class="page-indicator tabular-nums">
+        Trang {{ currentPage() }} / {{ totalPages() }}
+      </span>
+      <button
+        type="button"
+        class="page-nav-btn"
+        aria-label="Trang tiếp theo"
+        [disabled]="currentPage() >= totalPages() || isRefreshing()"
+        (click)="goToPage(currentPage() + 1)"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </button>
+    </div>
+
     <div class="filter-right">
       <label class="inline-search">
         <span class="material-symbols-outlined search-icon">search</span>

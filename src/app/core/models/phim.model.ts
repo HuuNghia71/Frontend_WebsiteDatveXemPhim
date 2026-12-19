@@ -23,6 +23,15 @@ export interface Phim {
   tongSuatChieu: number;
 }
 
+export interface PagedPhimResult {
+  items: Phim[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  totalAllCount: number;
+}
+
 export interface CreateUpdatePhimRequest {
   tenPhim: string;
   moTa: string | null;

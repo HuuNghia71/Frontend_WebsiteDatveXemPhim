@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
 import {
   CreateUpdatePhimRequest,
+  PagedPhimResult,
   Phim,
   PhimDanhGia,
   PhimSuatChieuTheoNgay,
@@ -17,9 +18,14 @@ export class PhimService {
   getAll(
     search?: string,
     trangThai?: string | null,
-    theLoaiId?: number | null
-  ): Observable<Phim[]> {
-    const params: Record<string, string | number> = {};
+    theLoaiId?: number | null,
+    page = 1,
+    pageSize = 9
+  ): Observable<PagedPhimResult> {
+    const params: Record<string, string | number> = {
+      page,
+      pageSize,
+    };
     if (search && search.trim()) {
       params['search'] = search.trim();
     }
@@ -29,7 +35,7 @@ export class PhimService {
     if (theLoaiId !== null && theLoaiId !== undefined && theLoaiId > 0) {
       params['theLoaiId'] = theLoaiId;
     }
-    return this.api.get<Phim[]>('phim', params);
+    return this.api.get<PagedPhimResult>('phim', params);
   }
 
   getById(id: number): Observable<Phim> {

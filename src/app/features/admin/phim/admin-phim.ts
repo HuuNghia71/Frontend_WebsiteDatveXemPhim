@@ -32,6 +32,12 @@ export class AdminPhim implements OnInit {
   protected readonly allGenres = signal<TheLoai[]>([]);
   protected readonly totalMoviesCount = signal(0);
 
+  // Phân trang: mỗi trang tải tối đa 9 bộ phim từ Backend
+  protected readonly pageSize = 9;
+  protected readonly currentPage = signal(1);
+  protected readonly totalPages = signal(1);
+  protected readonly totalFilteredCount = signal(0);
+
   protected readonly isInitialLoading = signal(true);
   protected readonly isRefreshing = signal(false);
   protected readonly loadError = signal('');
@@ -108,30 +114,42 @@ export class AdminPhim implements OnInit {
     const status = this.statusFilter();
     const genreId = this.selectedGenreId > 0 ? this.selectedGenreId : null;
 
-    this.phimService.getAll(this.searchQuery, status, genreId).subscribe({
-      next: (items) => {
-        this.movies.set(items);
-        if (status === 'all' && !genreId && !this.searchQuery.trim()) {
-          this.totalMoviesCount.set(items.length);
-        }
-        this.isInitialLoading.set(false);
-        this.isRefreshing.set(false);
-      },
-      error: (err) => {
-        this.isInitialLoading.set(false);
-        this.isRefreshing.set(false);
-        this.loadError.set(err.error?.message || 'Không thể tải danh sách phim từ máy chủ.');
-      },
-    });
+    this.phimService
+      .getAll(this.searchQuery, status, genreId, this.currentPage(), this.pageSize)
+      .subscribe({
+        next: (res) => {
+          this.movies.set(res.items);
+          this.currentPage.set(res.page);
+          this.totalPages.set(res.totalPages);
+          this.totalFilteredCount.set(res.totalCount);
+          this.totalMoviesCount.set(res.totalAllCount);
+          this.isInitialLoading.set(false);
+          this.isRefreshing.set(false);
+        },
+        error: (err) => {
+          this.isInitialLoading.set(false);
+          this.isRefreshing.set(false);
+          this.loadError.set(err.error?.message || 'Không thể tải danh sách phim từ máy chủ.');
+        },
+      });
   }
 
   protected setStatusFilter(status: StatusTab): void {
     if (this.statusFilter() === status) return;
     this.statusFilter.set(status);
+    this.currentPage.set(1);
     this.loadMovies(false);
   }
 
   protected onFilterChange(): void {
+    this.currentPage.set(1);
+    this.loadMovies(false);
+  }
+
+  protected goToPage(page: number): void {
+    const target = Math.max(1, Math.min(page, this.totalPages()));
+    if (target === this.currentPage()) return;
+    this.currentPage.set(target);
     this.loadMovies(false);
   }
 
@@ -484,21 +502,20 @@ export class AdminPhim implements OnInit {
         this.isModalOpen.set(false);
 
         if (editing) {
-          this.movies.update((list) => {
-            if (!this.matchesCurrentFilters(saved)) {
-              return list.filter((m) => m.phimId !== saved.phimId);
-            }
-            return list.map((m) => (m.phimId === saved.phimId ? saved : m));
-          });
+          if (this.matchesCurrentFilters(saved)) {
+            this.movies.update((list) =>
+              list.map((m) => (m.phimId === saved.phimId ? saved : m))
+            );
+          } else {
+            this.loadMovies(false);
+          }
           if (this.selectedShowtimeMovie()?.phimId === saved.phimId) {
             this.selectedShowtimeMovie.set(saved);
           }
           this.showToast('Đã cập nhật thông tin phim thành công.');
         } else {
-          this.totalMoviesCount.update((c) => c + 1);
-          if (this.matchesCurrentFilters(saved)) {
-            this.movies.update((list) => [saved, ...list]);
-          }
+          this.currentPage.set(1);
+          this.loadMovies(false);
           this.showToast('Đã thêm phim mới thành công.');
         }
       },
@@ -531,11 +548,10 @@ export class AdminPhim implements OnInit {
       next: () => {
         this.isDeleting.set(false);
         this.deletingMovie.set(null);
-        this.movies.update((list) => list.filter((m) => m.phimId !== target.phimId));
-        this.totalMoviesCount.update((c) => Math.max(0, c - 1));
         if (this.selectedShowtimeMovie()?.phimId === target.phimId) {
           this.closeShowtimesPanel();
         }
+        this.loadMovies(false);
         this.showToast(`Đã xóa phim "${target.tenPhim}".`);
       },
       error: (err) => {
