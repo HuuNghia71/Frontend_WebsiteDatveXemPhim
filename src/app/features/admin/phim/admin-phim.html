@@ -1,0 +1,753 @@
+<main class="movies-page">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý danh sách phim</h1>
+      <p class="page-subtitle">
+        Xem danh sách, thêm phim mới, chỉnh sửa thông tin và theo dõi lịch chiếu từng ngày theo phòng chiếu.
+      </p>
+    </div>
+    <button type="button" class="primary-btn" (click)="openCreateModal()">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Thêm phim mới</span>
+    </button>
+  </div>
+
+  @if (loadError()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ loadError() }}</span>
+    </div>
+  }
+
+  <!-- Filter & View Switcher Bar -->
+  <section aria-label="Bộ lọc danh sách phim" class="filter-bar">
+    <!-- Status Tabs -->
+    <div role="tablist" aria-label="Trạng thái phim" class="status-tabs">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'all'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'all'"
+        (click)="setStatusFilter('all')"
+      >
+        Tất cả ({{ totalMoviesCount() }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'Dang chieu'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'Dang chieu'"
+        (click)="setStatusFilter('Dang chieu')"
+      >
+        Đang chiếu
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'Sap chieu'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'Sap chieu'"
+        (click)="setStatusFilter('Sap chieu')"
+      >
+        Sắp chiếu
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'Ngung chieu'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'Ngung chieu'"
+        (click)="setStatusFilter('Ngung chieu')"
+      >
+        Ngừng chiếu
+      </button>
+    </div>
+
+    <div class="filter-right">
+      <label class="inline-search">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="search"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onFilterChange()"
+          placeholder="Tìm tên phim, đạo diễn, thể loại..."
+          aria-label="Tìm kiếm phim"
+          class="search-input"
+        />
+      </label>
+
+      <select
+        aria-label="Lọc theo thể loại"
+        class="genre-select"
+        [(ngModel)]="selectedGenreId"
+        (ngModelChange)="onFilterChange()"
+      >
+        <option [ngValue]="0">Tất cả thể loại</option>
+        @for (genre of allGenres(); track genre.theLoaiId) {
+          <option [ngValue]="genre.theLoaiId">{{ genre.tenTheLoai }}</option>
+        }
+      </select>
+
+      <div role="group" aria-label="Chế độ hiển thị" class="view-toggle">
+        <button
+          type="button"
+          class="view-btn"
+          [class.view-btn--active]="viewMode() === 'grid'"
+          (click)="setViewMode('grid')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+          <span>Lưới</span>
+        </button>
+        <button
+          type="button"
+          class="view-btn"
+          [class.view-btn--active]="viewMode() === 'table'"
+          (click)="setViewMode('table')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">table_rows</span>
+          <span>Bảng</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Movies Frame (Grid or Table) -->
+  @if (isInitialLoading()) {
+    <div class="state-card">Đang tải danh sách phim...</div>
+  } @else if (movies().length === 0) {
+    <div class="state-card">
+      <span class="material-symbols-outlined empty-icon">theaters</span>
+      <p>Chưa có phim nào phù hợp với bộ lọc hiện tại.</p>
+      <button type="button" class="primary-btn" (click)="openCreateModal()">
+        <span class="material-symbols-outlined">add</span>
+        <span>Thêm phim đầu tiên</span>
+      </button>
+    </div>
+  } @else {
+    @if (viewMode() === 'grid') {
+      <section
+        aria-label="Danh sách phim dạng lưới"
+        class="movies-grid"
+        [class.is-refreshing]="isRefreshing()"
+      >
+        @for (m of movies(); track m.phimId) {
+          <article
+            class="movie-card"
+            [class.movie-card--selected]="selectedShowtimeMovie()?.phimId === m.phimId"
+          >
+            <div class="movie-card-body">
+              <div class="movie-top">
+                <div class="poster-box">
+                  @if (m.poster) {
+                    <img [src]="m.poster" [alt]="'Poster phim ' + m.tenPhim" class="poster-img" />
+                  } @else {
+                    <div class="poster-fallback">
+                      <span class="material-symbols-outlined">movie</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="movie-info">
+                  <div class="movie-info-head">
+                    <div class="badge-row">
+                      <span
+                        class="status-pill"
+                        [class.status-pill--showing]="m.trangThai === 'Dang chieu'"
+                        [class.status-pill--upcoming]="m.trangThai === 'Sap chieu'"
+                        [class.status-pill--stopped]="m.trangThai === 'Ngung chieu'"
+                      >
+                        {{ getStatusLabel(m.trangThai) }}
+                      </span>
+                      <span class="age-badge">{{ getAgeLabel(m.gioiHanDoTuoi) }}</span>
+                    </div>
+
+                    <h2 class="movie-title" [title]="m.tenPhim">{{ m.tenPhim }}</h2>
+                    <p class="movie-genres">{{ formatGenres(m) }}</p>
+                  </div>
+
+                  <div class="movie-meta-line">
+                    <span class="meta-mono tabular-nums">{{ m.thoiLuong }} phút</span>
+                    <span class="meta-dot">•</span>
+                    <span class="meta-mono meta-dates tabular-nums">
+                      {{ formatDateRange(m.ngayKhoiChieu, m.ngayKetThuc) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="movie-metrics-row">
+                <button
+                  type="button"
+                  class="metric-btn"
+                  (click)="openReviewsModal(m)"
+                >
+                  <span class="material-symbols-outlined icon-filled star-icon" aria-hidden="true">star</span>
+                  <span class="metric-mono tabular-nums">{{ m.diemTrungBinh.toFixed(1) }}</span>
+                  <span class="metric-sub tabular-nums">({{ m.soLuotDanhGia }})</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="showtime-trigger-btn"
+                  [class.showtime-trigger-btn--active]="selectedShowtimeMovie()?.phimId === m.phimId"
+                  (click)="toggleShowtimesPanel(m)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                  <span class="tabular-nums">{{ m.tongSuatChieu }} suất chiếu</span>
+                  <span class="material-symbols-outlined arrow-icon" aria-hidden="true">
+                    {{ selectedShowtimeMovie()?.phimId === m.phimId ? 'expand_less' : 'expand_more' }}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <footer class="movie-card-footer">
+              <span class="director-text">{{ m.daoDien || 'Chưa cập nhật đạo diễn' }}</span>
+              <div class="card-actions">
+                <button type="button" class="action-btn action-btn--edit" (click)="openEditModal(m)">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  <span>Sửa</span>
+                </button>
+                <button type="button" class="action-btn action-btn--delete" (click)="openDeleteModal(m)">
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  <span>Xóa</span>
+                </button>
+              </div>
+            </footer>
+          </article>
+        }
+      </section>
+    } @else {
+      <section aria-label="Danh sách phim dạng bảng" class="table-wrap" [class.is-refreshing]="isRefreshing()">
+        <table class="movies-table">
+          <thead>
+            <tr>
+              <th scope="col">Phim</th>
+              <th scope="col">Thể loại</th>
+              <th scope="col">Thời lượng</th>
+              <th scope="col">Ngày chiếu - Kết thúc</th>
+              <th scope="col">Đánh giá</th>
+              <th scope="col">Suất chiếu</th>
+              <th scope="col">Trạng thái</th>
+              <th scope="col" class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of movies(); track m.phimId) {
+              <tr [class.row--selected]="selectedShowtimeMovie()?.phimId === m.phimId">
+                <td>
+                  <div class="table-movie-cell">
+                    @if (m.poster) {
+                      <img [src]="m.poster" [alt]="'Poster phim ' + m.tenPhim" class="table-poster" />
+                    } @else {
+                      <div class="table-poster table-poster--empty">
+                        <span class="material-symbols-outlined">movie</span>
+                      </div>
+                    }
+                    <div class="table-movie-text">
+                      <span class="table-movie-title">{{ m.tenPhim }}</span>
+                      <span class="age-badge">{{ getAgeLabel(m.gioiHanDoTuoi) }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="muted-cell">{{ formatGenres(m) }}</td>
+                <td class="mono-cell tabular-nums">{{ m.thoiLuong }} phút</td>
+                <td class="mono-cell tabular-nums">{{ formatDateRange(m.ngayKhoiChieu, m.ngayKetThuc) }}</td>
+                <td>
+                  <button type="button" class="metric-btn" (click)="openReviewsModal(m)">
+                    <span class="material-symbols-outlined icon-filled star-icon">star</span>
+                    <span class="metric-mono tabular-nums">{{ m.diemTrungBinh.toFixed(1) }}</span>
+                  </button>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="showtime-trigger-btn"
+                    [class.showtime-trigger-btn--active]="selectedShowtimeMovie()?.phimId === m.phimId"
+                    (click)="toggleShowtimesPanel(m)"
+                  >
+                    <span class="tabular-nums">{{ m.tongSuatChieu }} suất</span>
+                    <span class="material-symbols-outlined arrow-icon">
+                      {{ selectedShowtimeMovie()?.phimId === m.phimId ? 'expand_less' : 'expand_more' }}
+                    </span>
+                  </button>
+                </td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.status-pill--showing]="m.trangThai === 'Dang chieu'"
+                    [class.status-pill--upcoming]="m.trangThai === 'Sap chieu'"
+                    [class.status-pill--stopped]="m.trangThai === 'Ngung chieu'"
+                  >
+                    {{ getStatusLabel(m.trangThai) }}
+                  </span>
+                </td>
+                <td class="text-right">
+                  <div class="card-actions card-actions--right">
+                    <button type="button" class="action-btn action-btn--edit" (click)="openEditModal(m)">Sửa</button>
+                    <button type="button" class="action-btn action-btn--delete" (click)="openDeleteModal(m)">Xóa</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+
+  <!-- INLINE SHOWTIMES PANEL DIRECTLY BELOW MOVIE FRAME -->
+  @if (selectedShowtimeMovie(); as activeMovie) {
+    <section #showtimesPanelRef aria-label="Lịch chiếu phim theo ngày và phòng" class="showtimes-panel">
+      <header class="showtimes-panel-header">
+        <div class="showtimes-movie-identity">
+          @if (activeMovie.poster) {
+            <img [src]="activeMovie.poster" [alt]="'Poster ' + activeMovie.tenPhim" class="panel-poster" />
+          } @else {
+            <div class="panel-poster panel-poster--empty">
+              <span class="material-symbols-outlined">movie</span>
+            </div>
+          }
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Suất chiếu: {{ activeMovie.tenPhim }}</h2>
+            <p class="panel-subtitle">
+              {{ formatGenres(activeMovie) }} • {{ activeMovie.thoiLuong }} phút •
+              Lịch chiếu: {{ formatDateRange(activeMovie.ngayKhoiChieu, activeMovie.ngayKetThuc) }}
+            </p>
+          </div>
+        </div>
+
+        <button type="button" class="modal-close-btn" aria-label="Đóng khung suất chiếu" (click)="closeShowtimesPanel()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <!-- Date Navigator (< | Ngày chiếu | >) -->
+      <div class="date-nav-bar">
+        <button
+          type="button"
+          class="date-arrow-btn"
+          aria-label="Xem ngày trước"
+          (click)="shiftShowtimeDate(-1)"
+        >
+          <span class="material-symbols-outlined">chevron_left</span>
+          <span>Ngày trước</span>
+        </button>
+
+        <div class="date-center">
+          <div class="date-label-row">
+            <span class="material-symbols-outlined date-cal-icon" aria-hidden="true">calendar_today</span>
+            <strong class="date-current-text">{{ formatFullWeekdayDate(selectedShowtimeDate()) }}</strong>
+            @if (getDateContextBadge()) {
+              <span class="date-context-badge">{{ getDateContextBadge() }}</span>
+            }
+          </div>
+          <input
+            type="date"
+            aria-label="Chọn ngày xem suất chiếu"
+            class="date-picker-input"
+            [ngModel]="selectedShowtimeDate()"
+            (ngModelChange)="onPickShowtimeDate($event)"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="date-arrow-btn"
+          aria-label="Xem ngày tiếp theo"
+          (click)="shiftShowtimeDate(1)"
+        >
+          <span>Ngày sau</span>
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
+
+      <!-- Day Summary KPIs -->
+      @if (showtimeSchedule(); as sched) {
+        <div class="day-kpis">
+          <div class="day-kpi">
+            <span class="day-kpi-label">Tổng suất chiếu trong ngày</span>
+            <span class="day-kpi-val day-kpi-val--primary tabular-nums">{{ sched.tongSuatTrongNgay }}</span>
+          </div>
+          <div class="day-kpi">
+            <span class="day-kpi-label">Số phòng đang chiếu</span>
+            <span class="day-kpi-val tabular-nums">{{ sched.tongPhongTrongNgay }}</span>
+          </div>
+          <div class="day-kpi">
+            <span class="day-kpi-label">Tổng vé đã đặt trong ngày</span>
+            <span class="day-kpi-val day-kpi-val--secondary tabular-nums">{{ sched.tongVeDaDat }}</span>
+          </div>
+        </div>
+      }
+
+      <!-- Room-by-room Showtimes List (stacked top to bottom) -->
+      @if (showtimeError()) {
+        <div class="error-banner" role="alert">{{ showtimeError() }}</div>
+      } @else if (isLoadingShowtimes()) {
+        <div class="panel-state">Đang tải danh sách suất chiếu...</div>
+      } @else if (!showtimeSchedule() || showtimeSchedule()!.phongChieus.length === 0) {
+        <div class="panel-state">
+          <span class="material-symbols-outlined empty-icon">event_busy</span>
+          <p>
+            Không có suất chiếu nào cho phim <strong>{{ activeMovie.tenPhim }}</strong>
+            vào ngày <strong>{{ formatDateVN(selectedShowtimeDate()) }}</strong>.
+          </p>
+          <span class="panel-hint">Bấm nút Ngày trước hoặc Ngày sau để xem lịch chiếu các ngày khác.</span>
+        </div>
+      } @else {
+        <div class="rooms-stack">
+          @for (room of showtimeSchedule()!.phongChieus; track room.phongChieuId) {
+            <div class="room-group-card">
+              <div class="room-group-header">
+                <div class="room-name-wrap">
+                  <span class="material-symbols-outlined room-icon" aria-hidden="true">meeting_room</span>
+                  <h3 class="room-name">{{ room.tenPhong }}</h3>
+                  <span class="room-cap tabular-nums">({{ room.sucChua }} ghế)</span>
+                </div>
+                <span class="room-count-badge tabular-nums">{{ room.suatChieus.length }} suất chiếu</span>
+              </div>
+
+              <div class="showtime-slots">
+                @for (slot of room.suatChieus; track slot.suatChieuId) {
+                  <div class="slot-card">
+                    <div class="slot-time-row">
+                      <span class="slot-time tabular-nums">
+                        {{ formatTimeHHMM(slot.thoiGianBatDau) }} – {{ formatTimeHHMM(slot.thoiGianKetThuc) }}
+                      </span>
+                      <span
+                        class="slot-status"
+                        [class.slot-status--full]="slot.tongSoGhe > 0 && slot.soGheDaDat / slot.tongSoGhe >= 0.85"
+                        [class.slot-status--closed]="slot.trangThai !== 'Dang mo ban'"
+                      >
+                        {{ getShowtimeStatusLabel(slot.trangThai, slot.soGheDaDat, slot.tongSoGhe) }}
+                      </span>
+                    </div>
+
+                    <div class="slot-meta-row">
+                      <span class="slot-meta tabular-nums">
+                        <span class="material-symbols-outlined">event_seat</span>
+                        {{ slot.soGheDaDat }}/{{ slot.tongSoGhe }} ghế
+                      </span>
+                      <span class="slot-price tabular-nums">{{ formatCurrency(slot.giaVeCoBan) }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+</main>
+
+<!-- Add / Edit Movie Modal -->
+@if (isModalOpen()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="movie-modal-title">
+    <div class="modal-card modal-card--lg">
+      <header class="modal-header">
+        <h2 id="movie-modal-title" class="modal-title">
+          {{ editingMovie() ? 'Chỉnh sửa thông tin phim' : 'Thêm phim mới' }}
+        </h2>
+        <button type="button" class="modal-close-btn" aria-label="Đóng hộp thoại" (click)="closeModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form [formGroup]="movieForm" (ngSubmit)="onSubmitForm()" class="modal-form" novalidate>
+        @if (modalError()) {
+          <div class="error-banner" role="alert">{{ modalError() }}</div>
+        }
+
+        <div class="form-field">
+          <label for="f-title">Tên phim *</label>
+          <input id="f-title" type="text" formControlName="tenPhim" placeholder="Ví dụ: Mai" />
+          @if (movieForm.controls.tenPhim.touched && movieForm.controls.tenPhim.invalid) {
+            <span class="field-error">Vui lòng nhập tên phim (tối đa 200 ký tự).</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label>Thể loại phim *</label>
+          <div class="genre-chips">
+            @for (genre of allGenres(); track genre.theLoaiId) {
+              <button
+                type="button"
+                class="genre-chip"
+                [class.genre-chip--selected]="isGenreSelected(genre.theLoaiId)"
+                (click)="toggleFormGenre(genre.theLoaiId)"
+              >
+                {{ genre.tenTheLoai }}
+              </button>
+            }
+          </div>
+          @if (selectedFormGenreIds().length === 0) {
+            <span class="field-hint">Chọn ít nhất 1 thể loại cho phim.</span>
+          }
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="f-start">Ngày khởi chiếu *</label>
+            <input
+              id="f-start"
+              type="date"
+              formControlName="ngayKhoiChieu"
+              class="mono-input"
+              (change)="onDateChanged()"
+            />
+            @if (movieForm.controls.ngayKhoiChieu.touched && movieForm.controls.ngayKhoiChieu.invalid) {
+              <span class="field-error">Vui lòng chọn ngày khởi chiếu.</span>
+            }
+          </div>
+          <div class="form-field">
+            <label for="f-end">Ngày kết thúc</label>
+            <input
+              id="f-end"
+              type="date"
+              formControlName="ngayKetThuc"
+              [min]="movieForm.controls.ngayKhoiChieu.value || ''"
+              class="mono-input"
+              (change)="onDateChanged()"
+            />
+            @if (
+              movieForm.controls.ngayKhoiChieu.value &&
+              movieForm.controls.ngayKetThuc.value &&
+              movieForm.controls.ngayKetThuc.value < movieForm.controls.ngayKhoiChieu.value
+            ) {
+              <span class="field-error">Ngày kết thúc không được nhỏ hơn ngày khởi chiếu.</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-field">
+            <label for="f-duration">Thời lượng (phút) *</label>
+            <input id="f-duration" type="number" min="1" max="600" formControlName="thoiLuong" class="mono-input" />
+            @if (movieForm.controls.thoiLuong.touched && movieForm.controls.thoiLuong.invalid) {
+              <span class="field-error">Từ 1 đến 600 phút.</span>
+            }
+          </div>
+          <div class="form-field">
+            <label for="f-age">Phân loại độ tuổi</label>
+            <select id="f-age" formControlName="gioiHanDoTuoi">
+              <option [ngValue]="0">P (Mọi lứa tuổi)</option>
+              <option [ngValue]="13">T13 (13+)</option>
+              <option [ngValue]="16">T16 (16+)</option>
+              <option [ngValue]="18">T18 (18+)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-status">Trạng thái *</label>
+            <select id="f-status" formControlName="trangThai">
+              <option value="Dang chieu" [disabled]="!isStatusOptionAllowed('Dang chieu')">
+                Đang chiếu
+              </option>
+              <option value="Sap chieu" [disabled]="!isStatusOptionAllowed('Sap chieu')">
+                Sắp chiếu
+              </option>
+              <option value="Ngung chieu" [disabled]="!isStatusOptionAllowed('Ngung chieu')">
+                Ngừng chiếu
+              </option>
+            </select>
+          </div>
+        </div>
+
+        @if (getStatusConstraintHint()) {
+          <p class="constraint-note">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <span>{{ getStatusConstraintHint() }}</span>
+          </p>
+        }
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="f-director">Đạo diễn</label>
+            <input id="f-director" type="text" formControlName="daoDien" placeholder="Ví dụ: Trấn Thành" />
+          </div>
+          <div class="form-field">
+            <label for="f-lang">Ngôn ngữ</label>
+            <input id="f-lang" type="text" formControlName="ngonNgu" placeholder="Tiếng Việt - Phụ đề" />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="f-cast">Diễn viên</label>
+          <input id="f-cast" type="text" formControlName="dienVien" placeholder="Phương Anh Đào, Tuấn Trần..." />
+        </div>
+
+        <!-- Poster Upload (lưu tại Backend wwwroot/uploads/posters) -->
+        <div class="form-field">
+          <label>Ảnh Poster phim</label>
+          <div class="poster-upload-row">
+            <div class="poster-preview-box">
+              @if (movieForm.controls.poster.value) {
+                <img
+                  [src]="movieForm.controls.poster.value"
+                  alt="Xem trước poster phim"
+                  class="poster-img"
+                />
+              } @else {
+                <div class="poster-fallback">
+                  <span class="material-symbols-outlined">image</span>
+                </div>
+              }
+            </div>
+
+            <div class="poster-upload-controls">
+              <div class="poster-btn-group">
+                <label class="upload-file-btn" [class.upload-file-btn--disabled]="isUploadingPoster()">
+                  <span class="material-symbols-outlined" aria-hidden="true">upload</span>
+                  <span>{{ isUploadingPoster() ? 'Đang tải ảnh...' : 'Chọn ảnh từ máy' }}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    hidden
+                    [disabled]="isUploadingPoster()"
+                    (change)="onPosterFileSelected($event)"
+                  />
+                </label>
+
+                @if (movieForm.controls.poster.value) {
+                  <button
+                    type="button"
+                    class="action-btn action-btn--delete"
+                    (click)="clearPoster()"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                    <span>Gỡ ảnh</span>
+                  </button>
+                }
+              </div>
+
+              <span class="upload-hint">
+                Ảnh tải lên sẽ lưu trực tiếp tại Backend (JPG, PNG, WEBP — tối đa 5 MB). Hoặc dán URL bên dưới:
+              </span>
+
+              <input
+                id="f-poster"
+                type="text"
+                formControlName="poster"
+                placeholder="/uploads/posters/... hoặc https://..."
+                class="mono-input"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="f-trailer">URL Trailer</label>
+          <input id="f-trailer" type="url" formControlName="trailer" placeholder="https://youtube.com/..." />
+        </div>
+
+        <div class="form-field">
+          <label for="f-desc">Mô tả phim</label>
+          <textarea id="f-desc" rows="3" formControlName="moTa" placeholder="Tóm tắt nội dung phim..."></textarea>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeModal()" [disabled]="isSaving() || isUploadingPoster()">
+            Hủy
+          </button>
+          <button type="submit" class="primary-btn" [disabled]="isSaving() || isUploadingPoster()">
+            {{ isSaving() ? 'Đang lưu...' : 'Lưu phim' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (deletingMovie()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-movie-title">
+    <div class="modal-card">
+      <h2 id="delete-movie-title" class="modal-title">Xác nhận xóa phim</h2>
+      <p class="modal-desc">
+        Bạn có chắc chắn muốn xóa phim <strong>"{{ deletingMovie()?.tenPhim }}"</strong> khỏi danh sách?
+      </p>
+
+      @if (deleteError()) {
+        <div class="error-banner" role="alert">{{ deleteError() }}</div>
+      }
+
+      <footer class="modal-footer">
+        <button type="button" class="secondary-btn" (click)="closeDeleteModal()" [disabled]="isDeleting()">
+          Giữ lại
+        </button>
+        <button type="button" class="danger-btn" (click)="confirmDelete()" [disabled]="isDeleting()">
+          {{ isDeleting() ? 'Đang xóa...' : 'Xóa phim' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Reviews Detail Modal -->
+@if (reviewsMovie(); as revMovie) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviews-modal-title">
+    <div class="modal-card modal-card--md">
+      <header class="modal-header">
+        <div class="showtimes-movie-identity">
+          @if (revMovie.poster) {
+            <img [src]="revMovie.poster" [alt]="'Poster ' + revMovie.tenPhim" class="panel-poster" />
+          } @else {
+            <div class="panel-poster panel-poster--empty">
+              <span class="material-symbols-outlined">movie</span>
+            </div>
+          }
+          <div class="panel-title-wrap">
+            <h2 id="reviews-modal-title" class="modal-title">Đánh giá: {{ revMovie.tenPhim }}</h2>
+            <p class="panel-subtitle">
+              Điểm trung bình {{ revMovie.diemTrungBinh.toFixed(1) }}/5 • {{ revMovie.soLuotDanhGia }} lượt đánh giá
+            </p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeReviewsModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      @if (reviewsError()) {
+        <div class="error-banner" role="alert">{{ reviewsError() }}</div>
+      } @else if (isLoadingReviews()) {
+        <div class="panel-state">Đang tải đánh giá...</div>
+      } @else if (reviewsList().length === 0) {
+        <div class="panel-state">Chưa có đánh giá nào từ khán giả cho phim này.</div>
+      } @else {
+        <div class="reviews-list">
+          @for (rev of reviewsList(); track rev.danhGiaId) {
+            <div class="review-item">
+              <div class="review-head">
+                <span class="review-author">{{ rev.tenKhachHang }}</span>
+                <div class="review-right">
+                  <span class="review-score-pill">
+                    <span class="material-symbols-outlined icon-filled star-icon">star</span>
+                    <span class="tabular-nums">{{ rev.soSao }}/5</span>
+                  </span>
+                  <span class="review-date tabular-nums">{{ formatDateVN(rev.ngayDanhGia) }}</span>
+                </div>
+              </div>
+              <p class="review-content">{{ rev.noiDung || 'Không có nhận xét chi tiết.' }}</p>
+            </div>
+          }
+        </div>
+      }
+
+      <footer class="modal-footer">
+        <button type="button" class="primary-btn" (click)="closeReviewsModal()">Đóng</button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="toast-floating" role="status">
+    <span class="material-symbols-outlined">check_circle</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}
