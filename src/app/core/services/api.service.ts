@@ -27,6 +27,10 @@ export class ApiService {
     return this.http.put<T>(this.buildUrl(endpoint), body);
   }
 
+  patch<T>(endpoint: string, body: unknown): Observable<T> {
+    return this.http.patch<T>(this.buildUrl(endpoint), body);
+  }
+
   delete<T>(endpoint: string): Observable<T> {
     return this.http.delete<T>(this.buildUrl(endpoint));
   }

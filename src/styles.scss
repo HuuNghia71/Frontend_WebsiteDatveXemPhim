@@ -1,50 +1,52 @@
 /* ==========================================================================
-   Cinestar Admin Design Tokens (Light & Dark)
+   Cinestar Admin Design Tokens (Cool Cobalt Blue & Slate — Light & Dark)
    ========================================================================== */
 :root {
   --color-success: #0d9488;
   --color-warning: #d97706;
 
-  --primary: #781f00;
+  --primary: #0037b0;
   --on-primary: #ffffff;
-  --primary-container: #9a3412;
-  --on-primary-container: #ffede8;
+  --primary-container: #1d4ed8;
+  --on-primary-container: #cad3ff;
 
   --secondary: #006a61;
   --on-secondary: #ffffff;
   --secondary-container: #86f2e4;
-  --on-secondary-container: #003732;
+  --on-secondary-container: #006f66;
 
-  --tertiary: #004172;
+  --tertiary: #7f2500;
   --on-tertiary: #ffffff;
+  --tertiary-container: #a73400;
+  --on-tertiary-container: #ffc9b7;
 
   --error: #ba1a1a;
   --on-error: #ffffff;
   --error-container: #ffdad6;
   --on-error-container: #93000a;
 
-  --background: #fcf9f7;
-  --on-background: #1b1c1b;
-  --surface: #fcf9f7;
-  --surface-dim: #dcd9d8;
+  --background: #f7f9fb;
+  --on-background: #191c1e;
+  --surface: #f7f9fb;
+  --surface-dim: #d8dadc;
   --surface-bright: #ffffff;
   --surface-container-lowest: #ffffff;
-  --surface-container-low: #f6f3f1;
-  --surface-container: #f0edeb;
-  --surface-container-high: #eae8e6;
-  --surface-container-highest: #e5e2e0;
-  --on-surface: #1b1c1b;
-  --surface-variant: #fcdcd3;
-  --on-surface-variant: #57423c;
-  --outline: #8b716a;
-  --outline-variant: #dec0b7;
+  --surface-container-low: #f2f4f6;
+  --surface-container: #eceef0;
+  --surface-container-high: #e6e8ea;
+  --surface-container-highest: #e0e3e5;
+  --on-surface: #191c1e;
+  --surface-variant: #e0e1f4;
+  --on-surface-variant: #434655;
+  --outline: #747686;
+  --outline-variant: #c4c5d7;
 
   /* Fixed dark tokens for overlays/banners */
-  --dark-surface-fixed: #131313;
-  --dark-on-surface-fixed: #e5e2e0;
-  --dark-on-surface-variant-fixed: #dec0b7;
-  --dark-primary-fixed: #ffb59f;
-  --dark-outline-variant-fixed: #57423c;
+  --dark-surface-fixed: #101415;
+  --dark-on-surface-fixed: #e0e3e5;
+  --dark-on-surface-variant-fixed: #c4c5d7;
+  --dark-primary-fixed: #b7c4ff;
+  --dark-outline-variant-fixed: #434655;
 
   /* Radii */
   --radius-sm: 6px;
@@ -67,39 +69,41 @@
 }
 
 :root.dark {
-  --primary: #ffb59f;
-  --on-primary: #5f1600;
-  --primary-container: #9a3412;
-  --on-primary-container: #ffede8;
+  --primary: #b7c4ff;
+  --on-primary: #002682;
+  --primary-container: #1d4ed8;
+  --on-primary-container: #cad3ff;
 
   --secondary: #6bd8cb;
   --on-secondary: #003732;
-  --secondary-container: #005049;
-  --on-secondary-container: #b3fff3;
+  --secondary-container: #29a195;
+  --on-secondary-container: #001d1a;
 
-  --tertiary: #a0caff;
-  --on-tertiary: #003259;
+  --tertiary: #ffb59c;
+  --on-tertiary: #5c1900;
+  --tertiary-container: #a73400;
+  --on-tertiary-container: #ffc9b7;
 
   --error: #ffb4ab;
   --on-error: #690005;
   --error-container: #93000a;
   --on-error-container: #ffdad6;
 
-  --background: #131313;
-  --on-background: #e5e2e0;
-  --surface: #131313;
-  --surface-dim: #0e0e0d;
-  --surface-bright: #393938;
-  --surface-container-lowest: #0e0e0d;
-  --surface-container-low: #1b1c1b;
-  --surface-container: #20201f;
-  --surface-container-high: #2a2a29;
-  --surface-container-highest: #353534;
-  --on-surface: #e5e2e0;
-  --surface-variant: #57423c;
-  --on-surface-variant: #dec0b7;
-  --outline: #a68b83;
-  --outline-variant: #57423c;
+  --background: #101415;
+  --on-background: #e0e3e5;
+  --surface: #101415;
+  --surface-dim: #101415;
+  --surface-bright: #363a3b;
+  --surface-container-lowest: #0b0f10;
+  --surface-container-low: #191c1e;
+  --surface-container: #1d2022;
+  --surface-container-high: #272a2c;
+  --surface-container-highest: #323537;
+  --on-surface: #e0e3e5;
+  --surface-variant: #434655;
+  --on-surface-variant: #c4c5d7;
+  --outline: #8e90a0;
+  --outline-variant: #434655;
 }
 
 *,

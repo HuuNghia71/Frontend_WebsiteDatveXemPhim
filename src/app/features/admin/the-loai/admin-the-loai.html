@@ -1,0 +1,317 @@
+<main class="genres-page">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý thể loại phim</h1>
+      <p class="page-subtitle">
+        Tạo, chỉnh sửa và phân loại danh mục thể loại hiển thị trên website đặt vé Cinestar.
+      </p>
+    </div>
+    <button type="button" class="primary-btn" (click)="openCreateModal()">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Thêm thể loại</span>
+    </button>
+  </div>
+
+  @if (loadError()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ loadError() }}</span>
+    </div>
+  }
+
+  <!-- 3 Compact Summary KPIs -->
+  <section aria-label="Tổng quan thể loại" class="kpi-grid">
+    <article class="kpi-card">
+      <div class="kpi-text">
+        <span class="kpi-label">Tổng số thể loại</span>
+        <span class="kpi-value tabular-nums">{{ summary().tongSoTheLoai }} thể loại</span>
+      </div>
+      <span class="material-symbols-outlined kpi-icon kpi-icon--primary" aria-hidden="true">
+        category
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-text">
+        <span class="kpi-label">Đang hiển thị trên web</span>
+        <span class="kpi-value tabular-nums">{{ summary().dangHienThi }} thể loại</span>
+      </div>
+      <span class="material-symbols-outlined kpi-icon kpi-icon--secondary" aria-hidden="true">
+        visibility
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-text">
+        <span class="kpi-label">Thể loại nhiều phim nhất</span>
+        @if (summary().theLoaiNhieuPhimNhatTen) {
+          <span class="kpi-value kpi-value--md">
+            {{ summary().theLoaiNhieuPhimNhatTen }} ({{ summary().theLoaiNhieuPhimNhatSoPhim }} phim)
+          </span>
+        } @else {
+          <span class="kpi-value kpi-value--md">Chưa có dữ liệu</span>
+        }
+      </div>
+      <span class="material-symbols-outlined kpi-icon kpi-icon--primary" aria-hidden="true">
+        local_fire_department
+      </span>
+    </article>
+  </section>
+
+  <!-- Filter Tabs & Inline Search -->
+  <div class="toolbar">
+    <div role="tablist" aria-label="Lọc trạng thái thể loại" class="status-tabs">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'all'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'all'"
+        (click)="setStatusFilter('all')"
+      >
+        Tất cả
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'visible'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'visible'"
+        (click)="setStatusFilter('visible')"
+      >
+        Đang hiển thị
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="statusFilter() === 'hidden'"
+        class="status-tab"
+        [class.status-tab--active]="statusFilter() === 'hidden'"
+        (click)="setStatusFilter('hidden')"
+      >
+        Đang ẩn
+      </button>
+    </div>
+
+    <label class="inline-search">
+      <span class="material-symbols-outlined search-icon">search</span>
+      <input
+        type="search"
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchChange()"
+        placeholder="Tìm tên thể loại hoặc mã slug..."
+        aria-label="Tìm kiếm thể loại"
+        class="search-input"
+      />
+    </label>
+  </div>
+
+  <!-- Genre Cards Grid -->
+  @if (isInitialLoading()) {
+    <div class="state-card">Đang tải danh sách thể loại...</div>
+  } @else if (genres().length === 0) {
+    <div class="state-card">
+      <span class="material-symbols-outlined empty-icon">category</span>
+      <p>Không tìm thấy thể loại nào phù hợp.</p>
+    </div>
+  } @else {
+    <section
+      aria-label="Danh sách thể loại phim"
+      class="genres-grid"
+      [class.genres-grid--refreshing]="isRefreshing()"
+    >
+      @for (item of genres(); track item.theLoaiId) {
+        <article class="genre-card">
+          <div class="genre-card-body">
+            <header class="genre-card-header">
+              <div class="genre-identity">
+                <div class="genre-icon-box">
+                  <span class="material-symbols-outlined">{{ getGenreIcon(item) }}</span>
+                </div>
+                <div class="genre-title-wrap">
+                  <h2 class="genre-name">{{ item.tenTheLoai }}</h2>
+                  <p class="genre-slug">/{{ item.slug }}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="status-pill"
+                [class.status-pill--visible]="item.trangThai"
+                [class.status-pill--hidden]="!item.trangThai"
+                [disabled]="isToggling(item.theLoaiId)"
+                title="Bấm để chuyển nhanh trạng thái Hiển thị / Ẩn"
+                (click)="toggleStatus(item)"
+              >
+                {{ isToggling(item.theLoaiId) ? 'Đang lưu...' : item.trangThai ? 'Hiển thị' : 'Ẩn' }}
+              </button>
+            </header>
+
+            <p class="genre-desc">
+              {{ item.moTa || 'Chưa có mô tả ngắn cho thể loại này.' }}
+            </p>
+
+            <div class="genre-meta-row">
+              <div class="poster-thumbs">
+                @if (item.posters.length > 0) {
+                  @for (poster of item.posters; track poster) {
+                    <img
+                      [src]="poster"
+                      [alt]="'Phim thuộc thể loại ' + item.tenTheLoai"
+                      class="poster-thumb"
+                    />
+                  }
+                } @else {
+                  <span class="poster-placeholder">
+                    <span class="material-symbols-outlined">movie</span>
+                  </span>
+                }
+              </div>
+              <span class="movie-count tabular-nums">{{ item.soLuongPhim }} phim</span>
+            </div>
+          </div>
+
+          <footer class="genre-card-footer">
+            <button type="button" class="action-btn action-btn--edit" (click)="openEditModal(item)">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              <span>Sửa</span>
+            </button>
+            <button
+              type="button"
+              class="action-btn action-btn--delete"
+              (click)="openDeleteModal(item)"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+              <span>Xóa</span>
+            </button>
+          </footer>
+        </article>
+      }
+    </section>
+  }
+</main>
+
+<!-- Add / Edit Modal -->
+@if (isModalOpen()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="genre-modal-title">
+    <div class="modal-card">
+      <header class="modal-header">
+        <h2 id="genre-modal-title" class="modal-title">
+          {{ editingGenre() ? 'Chỉnh sửa thể loại' : 'Thêm thể loại mới' }}
+        </h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Đóng hộp thoại"
+          (click)="closeModal()"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form [formGroup]="genreForm" (ngSubmit)="onSubmitForm()" class="modal-form" novalidate>
+        @if (modalError()) {
+          <div class="error-banner" role="alert">{{ modalError() }}</div>
+        }
+
+        <div class="form-field">
+          <label for="genre-name">Tên thể loại</label>
+          <input
+            id="genre-name"
+            type="text"
+            formControlName="tenTheLoai"
+            placeholder="Ví dụ: Kinh dị"
+            (input)="onNameInput()"
+          />
+          @if (genreForm.controls.tenTheLoai.touched && genreForm.controls.tenTheLoai.invalid) {
+            <span class="field-error">Vui lòng nhập tên thể loại (tối đa 100 ký tự).</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="genre-slug">Đường dẫn (Slug)</label>
+          <input
+            id="genre-slug"
+            type="text"
+            formControlName="slug"
+            placeholder="kinh-di"
+            class="mono-input"
+            (input)="onSlugInput()"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="genre-desc">Mô tả ngắn</label>
+          <input
+            id="genre-desc"
+            type="text"
+            formControlName="moTa"
+            placeholder="Phim giật gân, hồi hộp..."
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="genre-status">Trạng thái</label>
+          <select id="genre-status" formControlName="trangThai">
+            <option [ngValue]="true">Hiển thị</option>
+            <option [ngValue]="false">Ẩn</option>
+          </select>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeModal()" [disabled]="isSaving()">
+            Hủy
+          </button>
+          <button type="submit" class="primary-btn" [disabled]="isSaving()">
+            {{ isSaving() ? 'Đang lưu...' : 'Lưu thể loại' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (deletingGenre()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <h2 id="delete-modal-title" class="modal-title">Xác nhận xóa thể loại</h2>
+      <p class="modal-desc">
+        Bạn có chắc chắn muốn xóa thể loại
+        <strong>"{{ deletingGenre()?.tenTheLoai }}"</strong>?
+      </p>
+
+      @if (deleteError()) {
+        <div class="error-banner" role="alert">{{ deleteError() }}</div>
+      }
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeDeleteModal()"
+          [disabled]="isDeleting()"
+        >
+          Giữ lại
+        </button>
+        <button
+          type="button"
+          class="danger-btn"
+          (click)="confirmDelete()"
+          [disabled]="isDeleting()"
+        >
+          {{ isDeleting() ? 'Đang xóa...' : 'Xóa thể loại' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast (không làm đẩy layout / giật trang) -->
+@if (toastMessage()) {
+  <div class="toast-floating" role="status">
+    <span class="material-symbols-outlined">check_circle</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

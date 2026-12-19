@@ -3,6 +3,7 @@ import { adminAuthGuard, guestAdminGuard } from './core/guards/admin-auth.guard'
 import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
 import { AdminLayout } from './features/admin/layout/admin-layout';
 import { AdminLogin } from './features/admin/login/admin-login';
+import { AdminTheLoai } from './features/admin/the-loai/admin-the-loai';
 import { AdminPlaceholder } from './shared/components/admin-placeholder/admin-placeholder';
 
 export const routes: Routes = [
@@ -34,8 +35,7 @@ export const routes: Routes = [
       },
       {
         path: 'the-loai',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý thể loại', group: 'Phim & Phòng chiếu', icon: 'category' },
+        component: AdminTheLoai,
       },
       {
         path: 'suat-chieu',

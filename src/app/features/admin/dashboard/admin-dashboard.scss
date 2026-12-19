@@ -93,7 +93,7 @@
   min-height: 248px;
   display: flex;
   align-items: flex-end;
-  background: linear-gradient(135deg, #2a120a 0%, #5f1600 50%, #131313 100%);
+  background: linear-gradient(135deg, #0b0f10 0%, #002682 55%, #101415 100%);
 }
 
 .hero-bg {
@@ -109,9 +109,9 @@
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(19, 19, 19, 0.95) 0%,
-    rgba(19, 19, 19, 0.75) 55%,
-    rgba(19, 19, 19, 0.15) 100%
+    rgba(16, 20, 21, 0.95) 0%,
+    rgba(16, 20, 21, 0.75) 55%,
+    rgba(16, 20, 21, 0.15) 100%
   );
 }
 
@@ -350,7 +350,7 @@
   overflow: hidden;
   border: 1px solid var(--outline-variant);
   aspect-ratio: 2 / 3;
-  background: linear-gradient(160deg, #3b1c12, #1b1c1b);
+  background: linear-gradient(160deg, #1d2022, #101415);
 }
 
 .poster-img {
@@ -504,7 +504,7 @@
   overflow: hidden;
   border: 1px solid var(--outline-variant);
   aspect-ratio: 3 / 4;
-  background: linear-gradient(160deg, #43180c, #1b1c1b);
+  background: linear-gradient(160deg, #1d4ed8, #101415);
 }
 
 .bestseller-meta {
