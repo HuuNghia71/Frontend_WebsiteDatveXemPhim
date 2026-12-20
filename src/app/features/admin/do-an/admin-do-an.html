@@ -1,0 +1,725 @@
+<section class="concessions-page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý đồ ăn, thức uống &amp; Combo</h1>
+      <p class="page-subtitle">
+        Quản lý bắp rang, nước uống, đồ ăn nhẹ, cập nhật giá bán, tồn kho, hình ảnh và tạo combo ưu đãi.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="outline-primary-btn" (click)="openCreateComboModal()">
+        <span class="material-symbols-outlined">local_mall</span>
+        <span>Tạo combo sản phẩm</span>
+      </button>
+      <button type="button" class="primary-btn" (click)="openAddProductModal()">
+        <span class="material-symbols-outlined">add</span>
+        <span>Thêm sản phẩm</span>
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- 3 KPI Summary Cards -->
+  <section class="kpi-grid" aria-label="Thống kê quầy bắp nước">
+    <article class="kpi-card">
+      <div class="kpi-content">
+        <span class="kpi-label">Tổng sản phẩm &amp; Combo</span>
+        <strong class="kpi-value tabular-nums">{{ kpiTotalCount() }}</strong>
+        <span class="kpi-sub tabular-nums">
+          {{ sanPhams().length }} món lẻ • {{ combos().length }} combo ưu đãi
+        </span>
+      </div>
+      <div class="kpi-icon kpi-icon--primary">
+        <span class="material-symbols-outlined">fastfood</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-content">
+        <span class="kpi-label">Đang mở bán tại quầy</span>
+        <strong class="kpi-value kpi-value--secondary tabular-nums">{{ kpiActiveCount() }}</strong>
+        <span class="kpi-sub tabular-nums">
+          {{ kpiInactiveCount() }} sản phẩm tạm hết hàng
+        </span>
+      </div>
+      <div class="kpi-icon kpi-icon--secondary">
+        <span class="material-symbols-outlined">storefront</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-content">
+        <span class="kpi-label">Combo nổi bật nhất</span>
+        <strong class="kpi-value kpi-value--primary kpi-value--text">
+          {{ topCombo()?.tenCombo || 'Chưa có combo' }}
+        </strong>
+        <span class="kpi-sub tabular-nums">
+          @if (topCombo(); as best) {
+            {{ best.soLuongDaBan }} phần đã bán • {{ formatCurrency(best.giaCombo) }}
+          } @else {
+            Tạo combo để tăng doanh thu quầy bắp nước
+          }
+        </span>
+      </div>
+      <div class="kpi-icon kpi-icon--primary">
+        <span class="material-symbols-outlined">trending_up</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Category Filter Bar -->
+  <section class="filter-bar" aria-label="Bộ lọc danh mục sản phẩm">
+    <div class="cat-tabs" role="tablist" aria-label="Danh mục bắp nước">
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'all'"
+        [attr.aria-selected]="activeCategory() === 'all'"
+        (click)="selectCategory('all')"
+      >
+        Tất cả ({{ countByCategory('all') }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'Bap'"
+        [attr.aria-selected]="activeCategory() === 'Bap'"
+        (click)="selectCategory('Bap')"
+      >
+        Bắp rang ({{ countByCategory('Bap') }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'Nuoc'"
+        [attr.aria-selected]="activeCategory() === 'Nuoc'"
+        (click)="selectCategory('Nuoc')"
+      >
+        Nước uống ({{ countByCategory('Nuoc') }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'Do an'"
+        [attr.aria-selected]="activeCategory() === 'Do an'"
+        (click)="selectCategory('Do an')"
+      >
+        Đồ ăn nhẹ ({{ countByCategory('Do an') }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'Khac'"
+        [attr.aria-selected]="activeCategory() === 'Khac'"
+        (click)="selectCategory('Khac')"
+      >
+        Khác ({{ countByCategory('Khac') }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.cat-tab--active]="activeCategory() === 'Combo'"
+        [attr.aria-selected]="activeCategory() === 'Combo'"
+        (click)="selectCategory('Combo')"
+      >
+        Combo ưu đãi ({{ countByCategory('Combo') }})
+      </button>
+    </div>
+
+    <div class="filter-right">
+      <div class="search-field">
+        <span class="material-symbols-outlined">search</span>
+        <input
+          type="search"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Tìm bắp rang, nước uống, combo..."
+          aria-label="Tìm kiếm sản phẩm"
+        />
+      </div>
+
+      <select
+        class="filter-select"
+        [ngModel]="filterStatus()"
+        (ngModelChange)="filterStatus.set($event)"
+        aria-label="Lọc theo trạng thái bán"
+      >
+        <option value="all">Tất cả trạng thái</option>
+        <option value="active">Đang bán</option>
+        <option value="inactive">Tạm hết</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Products & Combos Grid -->
+  @if (isInitialLoading()) {
+    <div class="loading-box">
+      <span class="material-symbols-outlined spin">progress_activity</span>
+      <span>Đang tải danh sách đồ ăn, thức uống &amp; combo...</span>
+    </div>
+  } @else if (filteredItems().length === 0) {
+    <div class="empty-state">
+      <span class="material-symbols-outlined">fastfood</span>
+      <h3>Chưa có sản phẩm hoặc combo nào phù hợp</h3>
+      <p>
+        Bạn có thể thêm sản phẩm bắp/nước mới, tạo combo ưu đãi hoặc xóa bộ lọc hiện tại.
+      </p>
+      <div class="empty-actions">
+        @if (activeCategory() !== 'all' || filterStatus() !== 'all' || searchQuery().trim()) {
+          <button type="button" class="secondary-btn" (click)="resetFilters()">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Xóa bộ lọc</span>
+          </button>
+        }
+        <button type="button" class="primary-btn" (click)="openAddProductModal()">
+          <span class="material-symbols-outlined">add</span>
+          <span>Thêm sản phẩm</span>
+        </button>
+      </div>
+    </div>
+  } @else {
+    <section class="products-grid" aria-label="Danh sách sản phẩm và combo">
+      @for (item of filteredItems(); track item.key) {
+        <article class="product-card" [class.product-card--inactive]="!item.trangThai">
+          <div class="card-top">
+            <div class="card-image-wrap">
+              @if (item.image) {
+                <img [src]="item.image" [alt]="item.name" loading="lazy" />
+              } @else {
+                <div class="image-placeholder">
+                  <span class="material-symbols-outlined">
+                    {{ item.kind === 'combo' ? 'local_mall' : 'fastfood' }}
+                  </span>
+                </div>
+              }
+
+              <span
+                class="cat-badge"
+                [class.cat-badge--combo]="item.kind === 'combo'"
+              >
+                {{ item.categoryLabel }}
+              </span>
+
+              <button
+                type="button"
+                class="status-badge"
+                [class.status-badge--active]="item.trangThai"
+                [class.status-badge--inactive]="!item.trangThai"
+                [disabled]="busyToggleKey() === item.key"
+                title="Nhấn để chuyển nhanh Đang bán / Tạm hết"
+                (click)="toggleItemStatus(item)"
+              >
+                {{ item.trangThai ? 'Đang bán' : 'Tạm hết' }}
+              </button>
+            </div>
+
+            <div class="card-body">
+              <h2 class="card-title">{{ item.name }}</h2>
+              <p class="card-desc">{{ item.description }}</p>
+
+              <div class="card-meta-row tabular-nums">
+                @if (item.kind === 'product' && item.stock !== null) {
+                  <span class="meta-chip" [class.meta-chip--low]="item.stock <= 10">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                    Tồn kho: {{ item.stock }}
+                  </span>
+                } @else if (item.kind === 'combo' && item.originalPrice) {
+                  <span class="meta-chip meta-chip--saving">
+                    <span class="material-symbols-outlined">savings</span>
+                    Tiết kiệm {{ formatCurrency(item.originalPrice - item.price) }}
+                  </span>
+                }
+              </div>
+
+              <div class="card-price-row tabular-nums">
+                <div class="price-group">
+                  <strong class="price-main">{{ formatCurrency(item.price) }}</strong>
+                  @if (item.originalPrice) {
+                    <span class="price-original">{{ formatCurrency(item.originalPrice) }}</span>
+                  }
+                </div>
+                <span class="sold-text">{{ item.soldCount }} đã bán</span>
+              </div>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <button type="button" class="card-btn card-btn--edit" (click)="openEditItem(item)">
+              <span class="material-symbols-outlined">edit</span>
+              <span>{{ item.kind === 'combo' ? 'Sửa combo' : 'Sửa giá & ảnh' }}</span>
+            </button>
+            <button type="button" class="card-btn card-btn--delete" (click)="openDeleteModal(item)">
+              <span class="material-symbols-outlined">delete</span>
+              <span>Xóa</span>
+            </button>
+          </footer>
+        </article>
+      }
+    </section>
+  }
+</section>
+
+<!-- Add / Edit Product Modal -->
+@if (showProductModal()) {
+  <div class="modal-backdrop" (click)="closeProductModal()">
+    <div
+      class="modal-dialog modal-dialog--lg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="product-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="product-modal-title">
+          {{ editingProductId() !== null ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới' }}
+        </h2>
+        <button type="button" class="icon-close-btn" (click)="closeProductModal()" aria-label="Đóng">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form class="modal-form" (ngSubmit)="submitProductForm()" novalidate>
+        @if (productFormError()) {
+          <div class="error-banner" role="alert">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ productFormError() }}</span>
+          </div>
+        }
+
+        <div class="form-group">
+          <label for="prod-name">Tên sản phẩm <span class="req">*</span></label>
+          <input
+            id="prod-name"
+            name="tenSanPham"
+            type="text"
+            placeholder="Ví dụ: Bắp Caramel (L)"
+            [ngModel]="prodTen()"
+            (ngModelChange)="prodTen.set($event)"
+            required
+          />
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label for="prod-cat">Danh mục</label>
+            <select
+              id="prod-cat"
+              name="loaiSanPham"
+              [ngModel]="prodLoai()"
+              (ngModelChange)="prodLoai.set($event)"
+            >
+              <option value="Bap">Bắp rang</option>
+              <option value="Nuoc">Nước uống</option>
+              <option value="Do an">Đồ ăn nhẹ</option>
+              <option value="Khac">Khác</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="prod-price">Giá bán (VNĐ) <span class="req">*</span></label>
+            <input
+              id="prod-price"
+              name="donGia"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              class="mono-input"
+              [value]="formatNumberWithComma(prodDonGia())"
+              (input)="onProductPriceInput($event)"
+              (blur)="onProductPriceBlur($event)"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="prod-stock">Số lượng tồn</label>
+            <input
+              id="prod-stock"
+              name="soLuongTon"
+              type="number"
+              min="0"
+              class="mono-input"
+              [ngModel]="prodSoLuongTon()"
+              (ngModelChange)="prodSoLuongTon.set($event)"
+            />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="prod-status">Trạng thái bán</label>
+            <select
+              id="prod-status"
+              name="trangThai"
+              [ngModel]="prodTrangThai()"
+              (ngModelChange)="prodTrangThai.set($event === true || $event === 'true')"
+            >
+              <option [ngValue]="true">Đang bán</option>
+              <option [ngValue]="false">Tạm hết</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="prod-desc">Mô tả ngắn</label>
+            <input
+              id="prod-desc"
+              name="moTa"
+              type="text"
+              placeholder="Hộp lớn 64oz, phủ caramel giòn thơm"
+              [ngModel]="prodMoTa()"
+              (ngModelChange)="prodMoTa.set($event)"
+            />
+          </div>
+        </div>
+
+        <!-- Product Image Upload + Preview -->
+        <div class="form-group">
+          <label>Hình ảnh sản phẩm</label>
+          <div class="upload-row">
+            <div class="upload-preview">
+              @if (prodHinhAnh()) {
+                <img [src]="prodHinhAnh()" alt="Xem trước ảnh sản phẩm" />
+              } @else {
+                <span class="material-symbols-outlined">image</span>
+              }
+            </div>
+            <div class="upload-controls">
+              <div class="upload-btn-row">
+                <label class="secondary-btn secondary-btn--sm upload-file-label">
+                  <span class="material-symbols-outlined">upload</span>
+                  <span>{{ isUploadingProductImg() ? 'Đang tải...' : 'Tải ảnh từ máy' }}</span>
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.gif"
+                    hidden
+                    [disabled]="isUploadingProductImg()"
+                    (change)="onUploadProductFile($event)"
+                  />
+                </label>
+                @if (prodHinhAnh()) {
+                  <button
+                    type="button"
+                    class="secondary-btn secondary-btn--sm"
+                    (click)="prodHinhAnh.set('')"
+                  >
+                    Xóa ảnh
+                  </button>
+                }
+              </div>
+              <input
+                type="text"
+                name="hinhAnh"
+                placeholder="Hoặc dán đường dẫn ảnh (/uploads/products/... hoặc https://...)"
+                [ngModel]="prodHinhAnh()"
+                (ngModelChange)="prodHinhAnh.set($event)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeProductModal()" [disabled]="isSavingProduct()">
+            Hủy
+          </button>
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="isSavingProduct() || isUploadingProductImg()"
+          >
+            {{ isSavingProduct() ? 'Đang lưu...' : 'Lưu sản phẩm' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Create / Edit Combo Modal -->
+@if (showComboModal()) {
+  <div class="modal-backdrop" (click)="closeComboModal()">
+    <div
+      class="modal-dialog modal-dialog--lg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="combo-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="combo-modal-title">
+          {{ editingComboId() !== null ? 'Chỉnh sửa combo' : 'Tạo combo sản phẩm mới' }}
+        </h2>
+        <button type="button" class="icon-close-btn" (click)="closeComboModal()" aria-label="Đóng">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form class="modal-form" (ngSubmit)="submitComboForm()" novalidate>
+        @if (comboFormError()) {
+          <div class="error-banner" role="alert">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ comboFormError() }}</span>
+          </div>
+        }
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label for="combo-name">Tên combo <span class="req">*</span></label>
+            <input
+              id="combo-name"
+              name="tenCombo"
+              type="text"
+              placeholder="Ví dụ: Combo Couple"
+              [ngModel]="comboTen()"
+              (ngModelChange)="comboTen.set($event)"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="combo-price">Giá combo (VNĐ) <span class="req">*</span></label>
+            <input
+              id="combo-price"
+              name="giaCombo"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              class="mono-input"
+              [value]="formatNumberWithComma(comboGia())"
+              (input)="onComboPriceInput($event)"
+              (blur)="onComboPriceBlur($event)"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="combo-status">Trạng thái</label>
+            <select
+              id="combo-status"
+              name="comboTrangThai"
+              [ngModel]="comboTrangThai()"
+              (ngModelChange)="comboTrangThai.set($event === true || $event === 'true')"
+            >
+              <option [ngValue]="true">Đang bán</option>
+              <option [ngValue]="false">Tạm hết</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="combo-desc">Mô tả combo (để trống sẽ tự ghép theo thành phần)</label>
+          <input
+            id="combo-desc"
+            name="comboMoTa"
+            type="text"
+            placeholder="1 Bắp Caramel (L) + 2 Coca-Cola Tươi (L)"
+            [ngModel]="comboMoTa()"
+            (ngModelChange)="comboMoTa.set($event)"
+          />
+        </div>
+
+        <!-- Ingredient Checklist with Quantity Steppers -->
+        <div class="form-group">
+          <label>Chọn thành phần trong combo ({{ comboSelectedCount() }} món)</label>
+
+          @if (sanPhams().length === 0) {
+            <div class="info-banner">
+              <span class="material-symbols-outlined">info</span>
+              <span>Chưa có sản phẩm lẻ nào. Hãy thêm ít nhất 1 sản phẩm trước khi tạo combo.</span>
+            </div>
+          } @else {
+            <div class="combo-checklist">
+              @for (sp of sanPhams(); track sp.sanPhamId) {
+                @let selected = isProductInCombo(sp.sanPhamId);
+                @let qty = getProductComboQty(sp.sanPhamId);
+                <div class="combo-check-row" [class.combo-check-row--selected]="selected">
+                  <label class="combo-check-left">
+                    <input
+                      type="checkbox"
+                      [checked]="selected"
+                      (change)="toggleComboProduct(sp.sanPhamId, $any($event.target).checked)"
+                    />
+                    <span class="combo-check-name">{{ sp.tenSanPham }}</span>
+                    <span class="combo-check-price tabular-nums">{{ formatCurrency(sp.donGia) }}</span>
+                  </label>
+
+                  @if (selected) {
+                    <div class="qty-stepper">
+                      <button
+                        type="button"
+                        class="qty-btn"
+                        (click)="changeComboProductQty(sp.sanPhamId, -1)"
+                        aria-label="Giảm số lượng"
+                      >
+                        −
+                      </button>
+                      <span class="qty-val tabular-nums">{{ qty }}</span>
+                      <button
+                        type="button"
+                        class="qty-btn"
+                        (click)="changeComboProductQty(sp.sanPhamId, 1)"
+                        aria-label="Tăng số lượng"
+                      >
+                        +
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Original retail price vs Combo price summary -->
+        <div class="combo-summary-box tabular-nums">
+          <div class="combo-summary-row">
+            <span>Tổng giá bán lẻ dự kiến:</span>
+            <strong>{{ formatCurrency(comboOriginalTotal()) }}</strong>
+          </div>
+          @if (comboSavings() > 0) {
+            <div class="combo-summary-row combo-summary-row--saving">
+              <span>Khách tiết kiệm khi mua combo:</span>
+              <strong>{{ formatCurrency(comboSavings()) }}</strong>
+            </div>
+          }
+        </div>
+
+        <!-- Combo Image Upload -->
+        <div class="form-group">
+          <label>Hình ảnh combo</label>
+          <div class="upload-row">
+            <div class="upload-preview">
+              @if (comboHinhAnh()) {
+                <img [src]="comboHinhAnh()" alt="Xem trước ảnh combo" />
+              } @else {
+                <span class="material-symbols-outlined">local_mall</span>
+              }
+            </div>
+            <div class="upload-controls">
+              <div class="upload-btn-row">
+                <label class="secondary-btn secondary-btn--sm upload-file-label">
+                  <span class="material-symbols-outlined">upload</span>
+                  <span>{{ isUploadingComboImg() ? 'Đang tải...' : 'Tải ảnh từ máy' }}</span>
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.gif"
+                    hidden
+                    [disabled]="isUploadingComboImg()"
+                    (change)="onUploadComboFile($event)"
+                  />
+                </label>
+                @if (comboHinhAnh()) {
+                  <button
+                    type="button"
+                    class="secondary-btn secondary-btn--sm"
+                    (click)="comboHinhAnh.set('')"
+                  >
+                    Xóa ảnh
+                  </button>
+                }
+              </div>
+              <input
+                type="text"
+                name="comboHinhAnh"
+                placeholder="Hoặc dán đường dẫn ảnh..."
+                [ngModel]="comboHinhAnh()"
+                (ngModelChange)="comboHinhAnh.set($event)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeComboModal()" [disabled]="isSavingCombo()">
+            Hủy
+          </button>
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="isSavingCombo() || isUploadingComboImg() || sanPhams().length === 0"
+          >
+            @if (isSavingCombo()) {
+              Đang lưu...
+            } @else if (editingComboId() !== null) {
+              Cập nhật combo
+            } @else {
+              Tạo combo
+            }
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (deleteTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeDeleteModal()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-concession-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div class="modal-title-row">
+          <span class="material-symbols-outlined modal-icon-danger">warning</span>
+          <h2 id="delete-concession-title">
+            Xác nhận xóa {{ target.kind === 'combo' ? 'combo' : 'sản phẩm' }}
+          </h2>
+        </div>
+        <button type="button" class="icon-close-btn" (click)="closeDeleteModal()" aria-label="Đóng">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <p>
+          Bạn có chắc chắn muốn xóa <strong>{{ target.name }}</strong> khỏi danh mục quầy bắp nước?
+        </p>
+        @if (target.kind === 'product' && target.productRef && target.productRef.soComboSuDung > 0) {
+          <p class="modal-warning-note">
+            Sản phẩm này đang thuộc {{ target.productRef.soComboSuDung }} combo. Bạn cần gỡ khỏi combo trước hoặc chuyển trạng thái sang "Tạm hết".
+          </p>
+        }
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="secondary-btn" (click)="closeDeleteModal()" [disabled]="isDeleting()">
+          Giữ lại
+        </button>
+        <button type="button" class="danger-btn" (click)="confirmDelete()" [disabled]="isDeleting()">
+          <span class="material-symbols-outlined">delete</span>
+          <span>{{ isDeleting() ? 'Đang xóa...' : 'Xóa' }}</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div
+    class="toast-floating"
+    [class.toast-floating--error]="toastType() === 'error'"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined icon-filled">
+      {{ toastType() === 'error' ? 'error' : 'check_circle' }}
+    </span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

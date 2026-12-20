@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminAuthGuard, guestAdminGuard } from './core/guards/admin-auth.guard';
 import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
+import { AdminDoAn } from './features/admin/do-an/admin-do-an';
 import { AdminLayout } from './features/admin/layout/admin-layout';
 import { AdminLogin } from './features/admin/login/admin-login';
 import { AdminPhim } from './features/admin/phim/admin-phim';
@@ -61,13 +62,13 @@ export const routes: Routes = [
       },
       {
         path: 'do-an',
-        component: AdminPlaceholder,
-        data: { title: 'Đồ ăn, thức uống', group: 'Bán vé & Dịch vụ', icon: 'fastfood' },
+        component: AdminDoAn,
+        data: { defaultCategory: 'all' },
       },
       {
         path: 'combo',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý combo', group: 'Bán vé & Dịch vụ', icon: 'local_mall' },
+        component: AdminDoAn,
+        data: { defaultCategory: 'Combo' },
       },
       {
         path: 'khuyen-mai',
