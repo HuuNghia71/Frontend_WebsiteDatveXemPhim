@@ -5,6 +5,7 @@ import { AdminLayout } from './features/admin/layout/admin-layout';
 import { AdminLogin } from './features/admin/login/admin-login';
 import { AdminPhim } from './features/admin/phim/admin-phim';
 import { AdminPhongChieu } from './features/admin/phong-chieu/admin-phong-chieu';
+import { AdminSuatChieu } from './features/admin/suat-chieu/admin-suat-chieu';
 import { AdminTheLoai } from './features/admin/the-loai/admin-the-loai';
 import { AdminPlaceholder } from './shared/components/admin-placeholder/admin-placeholder';
 
@@ -40,17 +41,11 @@ export const routes: Routes = [
       },
       {
         path: 'suat-chieu',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý suất chiếu', group: 'Phim & Phòng chiếu', icon: 'schedule' },
+        component: AdminSuatChieu,
       },
       {
         path: 'phong-chieu',
         component: AdminPhongChieu,
-      },
-      {
-        path: 'gia-ve',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý giá vé', group: 'Phim & Phòng chiếu', icon: 'sell' },
       },
 
       // Nhóm 3: Bán vé & Dịch vụ

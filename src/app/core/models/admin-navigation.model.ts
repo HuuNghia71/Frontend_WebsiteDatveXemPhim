@@ -23,9 +23,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { label: 'Quản lý phim', route: '/admin/phim', icon: 'theaters' },
       { label: 'Quản lý thể loại', route: '/admin/the-loai', icon: 'category' },
-      { label: 'Quản lý suất chiếu', route: '/admin/suat-chieu', icon: 'schedule' },
+      { label: 'Quản lý suất chiếu & Giá vé', route: '/admin/suat-chieu', icon: 'schedule' },
       { label: 'Quản lý phòng chiếu & Ghế', route: '/admin/phong-chieu', icon: 'meeting_room' },
-      { label: 'Quản lý giá vé', route: '/admin/gia-ve', icon: 'sell' },
     ],
   },
   {

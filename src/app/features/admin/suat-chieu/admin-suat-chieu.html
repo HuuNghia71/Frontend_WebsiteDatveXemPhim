@@ -1,0 +1,625 @@
+<section class="showtimes-page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý suất chiếu &amp; Giá vé</h1>
+      <p class="page-subtitle">
+        Lập lịch chiếu phim theo phòng, thiết lập giá vé theo loại ghế và kiểm tra trùng lịch tự động.
+      </p>
+    </div>
+
+    <button type="button" class="primary-btn" (click)="startCreateNew()">
+      <span class="material-symbols-outlined">add</span>
+      <span>Tạo suất chiếu mới</span>
+    </button>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Filter Bar -->
+  <section class="filter-bar" aria-label="Bộ lọc suất chiếu">
+    <div class="date-tabs" role="tablist" aria-label="Chọn nhanh ngày chiếu">
+      <button
+        type="button"
+        role="tab"
+        class="date-tab"
+        [class.date-tab--active]="activeDateTab() === 'all'"
+        [attr.aria-selected]="activeDateTab() === 'all'"
+        (click)="selectDateTab('all')"
+      >
+        Tất cả ngày
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="date-tab"
+        [class.date-tab--active]="activeDateTab() === 'today'"
+        [attr.aria-selected]="activeDateTab() === 'today'"
+        (click)="selectDateTab('today')"
+      >
+        Hôm nay ({{ formatDateShort(todayIso) }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="date-tab"
+        [class.date-tab--active]="activeDateTab() === 'tomorrow'"
+        [attr.aria-selected]="activeDateTab() === 'tomorrow'"
+        (click)="selectDateTab('tomorrow')"
+      >
+        Ngày mai ({{ formatDateShort(tomorrowIso) }})
+      </button>
+
+      <label class="date-picker-pill" [class.date-picker-pill--active]="activeDateTab() === 'custom'">
+        <span class="material-symbols-outlined">calendar_month</span>
+        <input
+          type="date"
+          [ngModel]="filterNgay()"
+          (ngModelChange)="onCustomFilterDateChange($event)"
+          aria-label="Lọc theo ngày cụ thể"
+        />
+      </label>
+    </div>
+
+    <div class="filter-controls">
+      <div class="search-field">
+        <span class="material-symbols-outlined">search</span>
+        <input
+          type="search"
+          [ngModel]="filterSearch()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Tìm phim, phòng chiếu..."
+          aria-label="Tìm kiếm suất chiếu"
+        />
+      </div>
+
+      <select
+        class="filter-select"
+        [ngModel]="filterPhongChieuId() ?? 0"
+        (ngModelChange)="onFilterRoomChange($event)"
+        aria-label="Lọc theo phòng chiếu"
+      >
+        <option [ngValue]="0">Tất cả phòng chiếu</option>
+        @for (room of phongChieus(); track room.phongChieuId) {
+          <option [ngValue]="room.phongChieuId">{{ room.tenPhong }}</option>
+        }
+      </select>
+
+      <select
+        class="filter-select"
+        [ngModel]="filterTrangThai()"
+        (ngModelChange)="onFilterStatusChange($event)"
+        aria-label="Lọc theo trạng thái"
+      >
+        <option value="all">Tất cả trạng thái</option>
+        <option value="Dang mo ban">Đang mở bán</option>
+        <option value="Da dong">Đã đóng</option>
+        <option value="Da huy">Đã hủy</option>
+        <option value="Hoan tat">Hoàn tất</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Main 2-Column Workspace -->
+  <div class="workspace-grid">
+    <!-- Left Column: Showtime List (7fr) -->
+    <section class="schedule-column" aria-label="Danh sách suất chiếu">
+      <div class="section-heading">
+        <div class="section-heading-left">
+          <h2 class="section-title">
+            Lịch chiếu hiện có (<span class="tabular-nums">{{ suatChieus().length }}</span>)
+          </h2>
+          @if (isRefreshing()) {
+            <span class="refresh-badge">Đang cập nhật...</span>
+          }
+        </div>
+        <span class="section-meta">
+          @if (filterNgay()) {
+            Ngày {{ formatDateFull(filterNgay()) }}
+          } @else {
+            Sắp xếp theo giờ bắt đầu
+          }
+        </span>
+      </div>
+
+      @if (isInitialLoading()) {
+        <div class="loading-box">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <span>Đang tải danh sách suất chiếu...</span>
+        </div>
+      } @else if (suatChieus().length === 0) {
+        <div class="empty-state">
+          <span class="material-symbols-outlined">event_busy</span>
+          <h3>Chưa có suất chiếu nào phù hợp</h3>
+          <p>
+            Thử đổi bộ lọc ngày/phòng chiếu hoặc thiết lập suất chiếu mới ở khung bên phải.
+          </p>
+          @if (filterNgay() || filterSearch() || filterPhongChieuId() || filterTrangThai() !== 'all') {
+            <button type="button" class="secondary-btn secondary-btn--sm" (click)="resetFilters()">
+              <span class="material-symbols-outlined">filter_alt_off</span>
+              <span>Xóa bộ lọc</span>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="schedule-list">
+          @for (item of suatChieus(); track item.suatChieuId) {
+            @let badge = getStatusBadge(item);
+            <article
+              class="showtime-card"
+              [class.showtime-card--editing]="editingId() === item.suatChieuId"
+            >
+              <div class="showtime-poster">
+                @if (item.poster) {
+                  <img [src]="item.poster" [alt]="item.tenPhim" loading="lazy" />
+                } @else {
+                  <span class="material-symbols-outlined">movie</span>
+                }
+              </div>
+
+              <div class="showtime-main">
+                <div class="showtime-title-row">
+                  <h3 class="showtime-movie-title">{{ item.tenPhim }}</h3>
+                  @if (item.gioiHanDoTuoi !== null) {
+                    <span class="age-badge">{{ formatAgeRating(item.gioiHanDoTuoi) }}</span>
+                  }
+                  <span class="status-pill" [ngClass]="badge.cssClass">{{ badge.label }}</span>
+                </div>
+
+                <div class="showtime-meta-row">
+                  <span class="time-badge tabular-nums">
+                    <span class="material-symbols-outlined">schedule</span>
+                    {{ formatTime(item.thoiGianBatDau) }} – {{ formatTime(item.thoiGianKetThuc) }}
+                  </span>
+
+                  <span class="date-meta tabular-nums">
+                    <span class="material-symbols-outlined">calendar_today</span>
+                    {{ formatDateFull(item.thoiGianBatDau) }}
+                  </span>
+
+                  <span class="room-badge">
+                    <span class="material-symbols-outlined">meeting_room</span>
+                    {{ item.tenPhong }}
+                  </span>
+                </div>
+
+                <div class="showtime-price-row tabular-nums">
+                  <span>Thường <strong>{{ formatCurrency(item.giaVeThuong) }}</strong></span>
+                  <span class="dot-sep">•</span>
+                  <span>VIP <strong>{{ formatCurrency(item.giaVeVip) }}</strong></span>
+                  <span class="dot-sep">•</span>
+                  <span>Đôi <strong>{{ formatCurrency(item.giaVeDoi) }}</strong></span>
+                </div>
+              </div>
+
+              <div class="showtime-right">
+                <div class="occupancy-block">
+                  <span class="occupancy-text tabular-nums">
+                    {{ item.soGheDaDat }}/{{ item.tongSoGhe }} ghế
+                  </span>
+                  <div class="occupancy-bar" aria-hidden="true">
+                    <div
+                      class="occupancy-bar__fill"
+                      [class.occupancy-bar__fill--high]="getOccupancyPercent(item) >= 85"
+                      [style.width.%]="getOccupancyPercent(item)"
+                    ></div>
+                  </div>
+                </div>
+
+                <div class="card-actions">
+                  <button
+                    type="button"
+                    class="action-btn"
+                    [class.action-btn--active]="editingId() === item.suatChieuId"
+                    (click)="startEdit(item)"
+                  >
+                    <span class="material-symbols-outlined">edit</span>
+                    <span>Sửa</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn action-btn--danger"
+                    (click)="openDeleteModal(item)"
+                  >
+                    <span class="material-symbols-outlined">delete</span>
+                    <span>Xóa</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Right Column: Setup / Edit Showtime Form (5fr) -->
+    <aside class="form-column" aria-label="Thiết lập suất chiếu">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="form-card-title-group">
+            <span class="material-symbols-outlined icon-filled">
+              {{ editingId() !== null ? 'edit_calendar' : 'add_circle' }}
+            </span>
+            <div>
+              <h2>
+                {{ editingId() !== null ? 'Chỉnh sửa suất chiếu #' + editingId() : 'Thiết lập suất chiếu' }}
+              </h2>
+              <p>Điền thông tin để kiểm tra trùng giờ tự động trước khi lưu</p>
+            </div>
+          </div>
+
+          @if (editingId() !== null) {
+            <button type="button" class="secondary-btn secondary-btn--sm" (click)="startCreateNew()">
+              Hủy sửa
+            </button>
+          }
+        </div>
+
+        @if (editingId() !== null && editingHasTickets()) {
+          <div class="info-banner">
+            <span class="material-symbols-outlined">info</span>
+            <span>
+              Suất chiếu này đã có ghế được đặt/giữ nên không thể đổi phim, phòng hoặc giờ bắt đầu. Bạn vẫn có thể cập nhật giá vé hoặc trạng thái.
+            </span>
+          </div>
+        }
+
+        @if (formError()) {
+          <div class="error-banner" role="alert">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ formError() }}</span>
+          </div>
+        }
+
+        <form class="showtime-form" (ngSubmit)="submitForm()" novalidate>
+          <!-- 1. Chọn phim -->
+          <div class="form-group">
+            <label for="sc-movie">1. Chọn phim (chỉ phim đang chiếu)</label>
+            <div class="movie-select-row">
+              <div class="movie-preview-thumb">
+                @if (selectedPhim()?.poster) {
+                  <img [src]="selectedPhim()!.poster!" [alt]="selectedPhim()!.tenPhim" />
+                } @else {
+                  <span class="material-symbols-outlined">movie</span>
+                }
+              </div>
+
+              <div class="movie-select-field">
+                <select
+                  id="sc-movie"
+                  name="phimId"
+                  [ngModel]="formPhimId()"
+                  (ngModelChange)="onFormPhimChange($event)"
+                  [disabled]="editingHasTickets() || availableMoviesForSelect().length === 0"
+                >
+                  @if (availableMoviesForSelect().length === 0) {
+                    <option [ngValue]="0" disabled>-- Chưa có phim đang chiếu --</option>
+                  } @else {
+                    <option [ngValue]="0" disabled>-- Chọn phim đang chiếu --</option>
+                    @for (movie of availableMoviesForSelect(); track movie.phimId) {
+                      <option [ngValue]="movie.phimId">
+                        {{ movie.tenPhim }} ({{ movie.thoiLuong }} phút)
+                      </option>
+                    }
+                  }
+                </select>
+
+                @if (selectedPhim(); as movie) {
+                  <p class="field-hint">
+                    Thời lượng: <strong>{{ movie.thoiLuong }} phút</strong> + 15 phút dọn phòng
+                    @if (movie.ngayKhoiChieu || movie.ngayKetThuc) {
+                      <span>
+                        • Lịch phim: {{ formatDateFull(movie.ngayKhoiChieu) }} – {{ formatDateFull(movie.ngayKetThuc) }}
+                      </span>
+                    }
+                  </p>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Chọn phòng chiếu -->
+          <div class="form-group">
+            <label for="sc-room">2. Chọn phòng chiếu</label>
+            <select
+              id="sc-room"
+              name="phongChieuId"
+              [ngModel]="formPhongChieuId()"
+              (ngModelChange)="onFormPhongChange($event)"
+              [disabled]="editingHasTickets()"
+            >
+              <option [ngValue]="0" disabled>-- Chọn phòng chiếu --</option>
+              @for (room of phongChieus(); track room.phongChieuId) {
+                <option [ngValue]="room.phongChieuId">
+                  {{ room.tenPhong }} ({{ room.tongSoGhe }} ghế){{ room.trangThai ? '' : ' — Đang bảo trì' }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <!-- 3. Thiết lập ngày & giờ chiếu -->
+          <div class="form-group">
+            <span class="group-label">3. Ngày &amp; giờ chiếu</span>
+            <div class="two-col-inputs">
+              <div class="sub-field">
+                <label for="sc-date">Ngày chiếu</label>
+                <input
+                  id="sc-date"
+                  name="ngayChieu"
+                  type="date"
+                  [ngModel]="formNgayChieu()"
+                  (ngModelChange)="onFormNgayChange($event)"
+                  [disabled]="editingHasTickets()"
+                />
+              </div>
+              <div class="sub-field">
+                <label for="sc-time">Giờ bắt đầu</label>
+                <input
+                  id="sc-time"
+                  name="gioBatDau"
+                  type="time"
+                  [ngModel]="formGioBatDau()"
+                  (ngModelChange)="onFormGioChange($event)"
+                  [disabled]="editingHasTickets()"
+                />
+              </div>
+            </div>
+
+            @if (estimatedTimePreview(); as preview) {
+              <p class="field-hint tabular-nums">
+                Dự kiến kết thúc phim: <strong>{{ preview.endTime }}</strong>
+                (dọn phòng xong lúc <strong>{{ preview.cleanupTime }}</strong>{{ preview.crossesMidnight ? ' hôm sau' : '' }})
+              </p>
+            }
+          </div>
+
+          <!-- 4. Thiết lập giá vé -->
+          <div class="form-group">
+            <span class="group-label">4. Thiết lập giá vé (VNĐ)</span>
+            <div class="price-tiers-grid tabular-nums">
+              <div class="price-tier-card">
+                <div class="tier-header">
+                  <label for="sc-price-base" class="tier-name">Ghế Thường</label>
+                  <span class="tier-tag">Cơ bản</span>
+                </div>
+                <input
+                  id="sc-price-base"
+                  name="giaVeCoBan"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  class="tier-input"
+                  [value]="formatNumberWithComma(formGiaVeCoBan())"
+                  (input)="onPriceInput('base', $event)"
+                  (blur)="onPriceBlur('base', $event)"
+                />
+                <span class="tier-surcharge">Giá gốc suất chiếu</span>
+              </div>
+
+              <div class="price-tier-card price-tier-card--vip">
+                <div class="tier-header">
+                  <label for="sc-price-vip" class="tier-name">Ghế VIP</label>
+                  @if (isVipPriceCustom()) {
+                    <button
+                      type="button"
+                      class="tier-reset-btn"
+                      title="Đặt lại theo công thức Cơ bản + 25,000đ"
+                      (click)="resetVipPrice()"
+                    >
+                      Mặc định
+                    </button>
+                  } @else {
+                    <span class="tier-tag">Tự động</span>
+                  }
+                </div>
+                <input
+                  id="sc-price-vip"
+                  name="giaVeVip"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  class="tier-input"
+                  [value]="formatNumberWithComma(formGiaVeVip())"
+                  (input)="onPriceInput('vip', $event)"
+                  (blur)="onPriceBlur('vip', $event)"
+                />
+                <span class="tier-surcharge">Cơ bản + 25,000đ</span>
+              </div>
+
+              <div class="price-tier-card price-tier-card--couple">
+                <div class="tier-header">
+                  <label for="sc-price-doi" class="tier-name">Ghế Đôi</label>
+                  @if (isDoiPriceCustom()) {
+                    <button
+                      type="button"
+                      class="tier-reset-btn"
+                      title="Đặt lại theo công thức Cơ bản × 2 + 10,000đ"
+                      (click)="resetDoiPrice()"
+                    >
+                      Mặc định
+                    </button>
+                  } @else {
+                    <span class="tier-tag">Tự động</span>
+                  }
+                </div>
+                <input
+                  id="sc-price-doi"
+                  name="giaVeDoi"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  class="tier-input"
+                  [value]="formatNumberWithComma(formGiaVeDoi())"
+                  (input)="onPriceInput('doi', $event)"
+                  (blur)="onPriceBlur('doi', $event)"
+                />
+                <span class="tier-surcharge">Cơ bản × 2 + 10,000đ</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trạng thái -->
+          <div class="form-group">
+            <label for="sc-status">Trạng thái suất chiếu</label>
+            <select
+              id="sc-status"
+              name="trangThai"
+              [ngModel]="formTrangThai()"
+              (ngModelChange)="onFormTrangThaiChange($event)"
+            >
+              <option value="Dang mo ban">Đang mở bán</option>
+              <option value="Da dong">Đã đóng</option>
+              <option value="Da huy">Đã hủy</option>
+              <option value="Hoan tat">Hoàn tất</option>
+            </select>
+          </div>
+
+          <!-- 5. Kiểm tra trùng lịch chiếu tự động -->
+          <div class="conflict-section" aria-live="polite">
+            @if (editingId() !== null && formTrangThai() === 'Da huy') {
+              <div class="conflict-box conflict-box--neutral">
+                <span class="material-symbols-outlined">info</span>
+                <div>
+                  <p class="conflict-title">Bỏ qua kiểm tra trùng khi hủy suất</p>
+                  <p class="conflict-desc">
+                    Suất chiếu đã hủy sẽ không chiếm lịch phòng chiếu và không tính xung đột với suất khác.
+                  </p>
+                </div>
+              </div>
+            } @else if (isCheckingConflict()) {
+              <div class="conflict-box conflict-box--neutral">
+                <span class="material-symbols-outlined spin">progress_activity</span>
+                <div>
+                  <p class="conflict-title">Đang kiểm tra trùng lịch chiếu...</p>
+                  <p class="conflict-desc">Đang đối chiếu với toàn bộ lịch trong phòng đã chọn (kèm 15 phút dọn phòng).</p>
+                </div>
+              </div>
+            } @else if (conflictError()) {
+              <div class="conflict-box conflict-box--error">
+                <span class="material-symbols-outlined">error</span>
+                <div>
+                  <p class="conflict-title">Lỗi kiểm tra lịch</p>
+                  <p class="conflict-desc">{{ conflictError() }}</p>
+                </div>
+              </div>
+            } @else if (conflictResult(); as result) {
+              @if (result.hasConflict) {
+                <div class="conflict-box conflict-box--error">
+                  <span class="material-symbols-outlined icon-filled">warning</span>
+                  <div>
+                    <p class="conflict-title">Phát hiện xung đột lịch chiếu</p>
+                    <p class="conflict-desc">{{ result.message }}</p>
+                  </div>
+                </div>
+              } @else {
+                <div class="conflict-box conflict-box--valid">
+                  <span class="material-symbols-outlined icon-filled">check_circle</span>
+                  <div>
+                    <p class="conflict-title">Không trùng lịch chiếu</p>
+                    <p class="conflict-desc">{{ result.message }}</p>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+
+          <!-- Form Footer Actions -->
+          <div class="form-actions">
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="isCheckingConflict() || !formPhimId() || !formPhongChieuId()"
+              (click)="triggerConflictCheck(true)"
+            >
+              <span class="material-symbols-outlined">fact_check</span>
+              <span>Kiểm tra trùng</span>
+            </button>
+
+            <button type="submit" class="primary-btn" [disabled]="!canSubmitForm()">
+              <span class="material-symbols-outlined">
+                {{ editingId() !== null ? 'save' : 'event_available' }}
+              </span>
+              <span>
+                @if (isSubmitting()) {
+                  Đang lưu...
+                } @else if (editingId() !== null) {
+                  Cập nhật suất chiếu
+                } @else {
+                  Lưu suất chiếu
+                }
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- Delete Confirmation Modal -->
+@if (deleteTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeDeleteModal()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-showtime-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="material-symbols-outlined modal-icon-danger">warning</span>
+          <h3 id="delete-showtime-title">Xác nhận xóa suất chiếu</h3>
+        </div>
+        <button type="button" class="icon-close-btn" (click)="closeDeleteModal()" aria-label="Đóng">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p>
+          Bạn có chắc muốn xóa suất chiếu <strong>{{ target.tenPhim }}</strong> tại
+          <strong>{{ target.tenPhong }}</strong> vào lúc
+          <strong class="tabular-nums">
+            {{ formatTime(target.thoiGianBatDau) }} – {{ formatTime(target.thoiGianKetThuc) }} ngày {{ formatDateFull(target.thoiGianBatDau) }}
+          </strong>?
+        </p>
+        @if (target.soGheDaDat > 0) {
+          <p class="modal-warning-note">
+            Lưu ý: Suất chiếu này đang có {{ target.soGheDaDat }} ghế đã đặt/giữ. Hệ thống sẽ từ chối xóa để bảo toàn dữ liệu vé — bạn nên chuyển trạng thái sang "Đã hủy".
+          </p>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="secondary-btn" (click)="closeDeleteModal()" [disabled]="isDeleting()">
+          Hủy bỏ
+        </button>
+        <button type="button" class="danger-btn" (click)="confirmDelete()" [disabled]="isDeleting()">
+          <span class="material-symbols-outlined">delete</span>
+          <span>{{ isDeleting() ? 'Đang xóa...' : 'Xóa suất chiếu' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div
+    class="toast-floating"
+    [class.toast-floating--error]="toastType() === 'error'"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined icon-filled">
+      {{ toastType() === 'error' ? 'error' : 'check_circle' }}
+    </span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}
