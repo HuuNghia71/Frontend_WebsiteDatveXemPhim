@@ -4,6 +4,7 @@ import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
 import { AdminLayout } from './features/admin/layout/admin-layout';
 import { AdminLogin } from './features/admin/login/admin-login';
 import { AdminPhim } from './features/admin/phim/admin-phim';
+import { AdminPhongChieu } from './features/admin/phong-chieu/admin-phong-chieu';
 import { AdminTheLoai } from './features/admin/the-loai/admin-the-loai';
 import { AdminPlaceholder } from './shared/components/admin-placeholder/admin-placeholder';
 
@@ -44,13 +45,7 @@ export const routes: Routes = [
       },
       {
         path: 'phong-chieu',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý phòng chiếu', group: 'Phim & Phòng chiếu', icon: 'meeting_room' },
-      },
-      {
-        path: 'ghe',
-        component: AdminPlaceholder,
-        data: { title: 'Quản lý ghế', group: 'Phim & Phòng chiếu', icon: 'event_seat' },
+        component: AdminPhongChieu,
       },
       {
         path: 'gia-ve',

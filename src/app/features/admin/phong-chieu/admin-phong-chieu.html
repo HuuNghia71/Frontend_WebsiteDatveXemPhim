@@ -1,0 +1,423 @@
+<main class="rooms-page">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý phòng chiếu &amp; Sơ đồ ghế</h1>
+      <p class="page-subtitle">
+        Thêm, sửa, xóa phòng chiếu, thiết lập số hàng/cột và phân loại ghế thường, VIP, ghế đôi.
+      </p>
+    </div>
+    <button type="button" class="primary-btn" (click)="openCreateModal()">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Thêm phòng chiếu</span>
+    </button>
+  </div>
+
+  @if (loadError()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ loadError() }}</span>
+    </div>
+  }
+
+  <!-- Two-Column Workspace -->
+  <div class="rooms-workspace">
+    <!-- Left Column: Room List (4 cols) -->
+    <section aria-label="Danh sách phòng chiếu" class="rooms-sidebar">
+      <div class="rooms-sidebar-head">
+        <h2 class="sidebar-title">
+          Danh sách phòng (<span class="tabular-nums">{{ rooms().length }}</span>)
+        </h2>
+        <select
+          aria-label="Lọc trạng thái phòng"
+          class="status-select"
+          [(ngModel)]="statusFilter"
+          (ngModelChange)="onFilterChange()"
+        >
+          <option value="all">Tất cả</option>
+          <option value="active">Hoạt động</option>
+          <option value="maintenance">Bảo trì</option>
+        </select>
+      </div>
+
+      <label class="inline-search">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="search"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onFilterChange()"
+          placeholder="Tìm phòng chiếu..."
+          aria-label="Tìm kiếm phòng chiếu"
+          class="search-input"
+        />
+      </label>
+
+      @if (isInitialLoading()) {
+        <div class="state-card">Đang tải danh sách phòng chiếu...</div>
+      } @else if (rooms().length === 0) {
+        <div class="state-card">
+          <span class="material-symbols-outlined empty-icon">meeting_room</span>
+          <p>Chưa có phòng chiếu nào.</p>
+          <button type="button" class="primary-btn" (click)="openCreateModal()">
+            <span class="material-symbols-outlined">add</span>
+            <span>Tạo phòng đầu tiên</span>
+          </button>
+        </div>
+      } @else {
+        <div class="rooms-list">
+          @for (r of rooms(); track r.phongChieuId) {
+            <article
+              class="room-card"
+              [class.room-card--selected]="activeRoom()?.phongChieuId === r.phongChieuId"
+            >
+              <div class="room-card-top">
+                <button
+                  type="button"
+                  class="room-select-btn"
+                  (click)="selectRoom(r)"
+                >
+                  <span class="room-card-name">{{ r.tenPhong }}</span>
+                  <span class="room-card-meta tabular-nums">
+                    {{ r.soHang }} hàng × {{ r.soCot }} cột • {{ r.tongSoGhe }} ghế
+                  </span>
+                </button>
+                <span
+                  class="status-pill"
+                  [class.status-pill--active]="r.trangThai"
+                  [class.status-pill--maintenance]="!r.trangThai"
+                >
+                  {{ r.trangThai ? 'Hoạt động' : 'Bảo trì' }}
+                </span>
+              </div>
+
+              <div class="room-card-bottom">
+                <span class="format-badge">{{ inferFormat(r.tenPhong) }}</span>
+                <div class="card-actions">
+                  <button
+                    type="button"
+                    class="action-btn action-btn--edit"
+                    (click)="openEditModal(r)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    <span>Sửa</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn action-btn--delete"
+                    (click)="openDeleteModal(r)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                    <span>Xóa</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Right Column: Seat Map & Dimension Configurator (8 cols) -->
+    <section aria-label="Thiết lập sơ đồ ghế" class="seatmap-panel">
+      @if (!activeRoom()) {
+        <div class="panel-empty-state">
+          <span class="material-symbols-outlined empty-icon">event_seat</span>
+          <p>Chọn hoặc thêm một phòng chiếu để thiết lập sơ đồ ghế.</p>
+        </div>
+      } @else {
+        <!-- Selected Room Header & Dimension Controls -->
+        <div class="seatmap-header">
+          <div class="room-heading">
+            <div class="room-title-row">
+              <h2 class="room-title">{{ activeRoom()!.tenPhong }}</h2>
+              <span class="format-pill">{{ inferFormat(activeRoom()!.tenPhong) }}</span>
+            </div>
+            <p class="room-stats tabular-nums">
+              {{ editRowsCount() }} hàng × {{ editColsCount() }} cột • Tổng {{ seatCounts().total }} ghế
+            </p>
+          </div>
+
+          <!-- Row & Column Resize Form -->
+          <form class="dimension-form" (ngSubmit)="applyDimensions()">
+            <div class="dim-field">
+              <label for="input-rows">Số hàng</label>
+              <input
+                id="input-rows"
+                type="number"
+                min="4"
+                max="12"
+                [ngModel]="editRowsCount()"
+                (ngModelChange)="editRowsCount.set(+$event)"
+                name="editRows"
+              />
+            </div>
+            <div class="dim-field">
+              <label for="input-cols">Số cột</label>
+              <input
+                id="input-cols"
+                type="number"
+                min="6"
+                max="14"
+                [ngModel]="editColsCount()"
+                (ngModelChange)="editColsCount.set(+$event)"
+                name="editCols"
+              />
+            </div>
+            <button type="submit" class="primary-btn primary-btn--sm">
+              <span class="material-symbols-outlined" aria-hidden="true">grid_on</span>
+              <span>Cập nhật kích thước</span>
+            </button>
+          </form>
+        </div>
+
+        @if (seatMapError()) {
+          <div class="error-banner" role="alert">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ seatMapError() }}</span>
+          </div>
+        }
+
+        <!-- Seat Type Brush Toolbar -->
+        <div class="brush-toolbar">
+          <div class="brush-group" role="group" aria-label="Chọn loại ghế để gán">
+            <span class="brush-label">Loại ghế:</span>
+
+            <button
+              type="button"
+              class="brush-btn"
+              [class.brush-btn--active]="activeBrush() === 'standard'"
+              (click)="setBrush('standard')"
+            >
+              <span class="swatch swatch--standard"></span>
+              <span>Ghế Thường (<span class="tabular-nums">{{ seatCounts().standard }}</span>)</span>
+            </button>
+
+            <button
+              type="button"
+              class="brush-btn"
+              [class.brush-btn--active]="activeBrush() === 'vip'"
+              (click)="setBrush('vip')"
+            >
+              <span class="swatch swatch--vip"></span>
+              <span>Ghế VIP (<span class="tabular-nums">{{ seatCounts().vip }}</span>)</span>
+            </button>
+
+            <button
+              type="button"
+              class="brush-btn"
+              [class.brush-btn--active]="activeBrush() === 'couple'"
+              (click)="setBrush('couple')"
+            >
+              <span class="swatch swatch--couple"></span>
+              <span>Ghế Đôi (<span class="tabular-nums">{{ seatCounts().couple }}</span>)</span>
+            </button>
+
+            <button
+              type="button"
+              class="brush-btn"
+              [class.brush-btn--active]="activeBrush() === 'empty'"
+              (click)="setBrush('empty')"
+            >
+              <span class="swatch swatch--empty"></span>
+              <span>Lối đi</span>
+            </button>
+          </div>
+
+          <span class="brush-hint">Nhấn vào ghế hoặc chữ cái hàng để đổi loại</span>
+        </div>
+
+        <!-- Unsaved Changes Bar -->
+        @if (hasUnsavedSeatChanges()) {
+          <div class="save-bar">
+            <span class="save-bar-text">
+              <span class="material-symbols-outlined">edit_note</span>
+              <span>Sơ đồ ghế có thay đổi chưa lưu vào CSDL.</span>
+            </span>
+            <div class="save-bar-actions">
+              <button
+                type="button"
+                class="secondary-btn secondary-btn--sm"
+                [disabled]="isSavingSeatMap()"
+                (click)="revertSeatMap()"
+              >
+                Hoàn tác
+              </button>
+              <button
+                type="button"
+                class="primary-btn primary-btn--sm"
+                [disabled]="isSavingSeatMap()"
+                (click)="saveSeatMap()"
+              >
+                <span class="material-symbols-outlined">save</span>
+                <span>{{ isSavingSeatMap() ? 'Đang lưu...' : 'Lưu sơ đồ ghế' }}</span>
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- Cinema Screen Bar -->
+        <div class="screen-wrap">
+          <div class="screen-bar"></div>
+          <span class="screen-label">MÀN HÌNH CHIẾU</span>
+        </div>
+
+        <!-- Interactive Seat Map Grid -->
+        @if (isLoadingSeatMap()) {
+          <div class="panel-empty-state">Đang tải sơ đồ ghế...</div>
+        } @else {
+          <div class="seat-map-scroll">
+            <div class="seat-map-grid">
+              @for (row of seatRows(); track row.rowLetter; let rIdx = $index) {
+                <div class="seat-row">
+                  <button
+                    type="button"
+                    class="row-letter-btn"
+                    [title]="'Áp dụng loại ghế đang chọn cho cả hàng ' + row.rowLetter"
+                    (click)="paintEntireRow(rIdx)"
+                  >
+                    {{ row.rowLetter }}
+                  </button>
+
+                  <div class="seat-row-cells">
+                    @for (cell of row.cells; track cell.cotGhe; let cIdx = $index) {
+                      <button
+                        type="button"
+                        class="seat-btn tabular-nums"
+                        [class.seat-btn--standard]="cell.type === 'standard'"
+                        [class.seat-btn--vip]="cell.type === 'vip'"
+                        [class.seat-btn--couple]="cell.type === 'couple'"
+                        [class.seat-btn--empty]="cell.type === 'empty'"
+                        [title]="getSeatTooltip(cell)"
+                        [attr.aria-label]="getSeatTooltip(cell)"
+                        (click)="paintSeat(rIdx, cIdx)"
+                      >
+                        {{ cell.type === 'empty' ? '' : cell.tenGhe }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</main>
+
+<!-- Add / Edit Room Modal -->
+@if (isModalOpen()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
+    <div class="modal-card">
+      <header class="modal-header">
+        <h2 id="room-modal-title" class="modal-title">
+          {{ editingRoom() ? 'Chỉnh sửa phòng chiếu' : 'Thêm phòng chiếu mới' }}
+        </h2>
+        <button type="button" class="modal-close-btn" aria-label="Đóng hộp thoại" (click)="closeModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form [formGroup]="roomForm" (ngSubmit)="onSubmitRoomForm()" class="modal-form" novalidate>
+        @if (modalError()) {
+          <div class="error-banner" role="alert">{{ modalError() }}</div>
+        }
+
+        <div class="form-field">
+          <label for="f-room-name">Tên phòng chiếu *</label>
+          <input
+            id="f-room-name"
+            type="text"
+            formControlName="tenPhong"
+            placeholder="Ví dụ: Phòng 01 — IMAX"
+          />
+          @if (roomForm.controls.tenPhong.touched && roomForm.controls.tenPhong.invalid) {
+            <span class="field-error">Vui lòng nhập tên phòng chiếu (tối đa 100 ký tự).</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="f-room-status">Trạng thái</label>
+          <select id="f-room-status" formControlName="trangThai">
+            <option [ngValue]="true">Hoạt động</option>
+            <option [ngValue]="false">Bảo trì</option>
+          </select>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="f-room-rows">Số hàng ghế (4–12) *</label>
+            <input
+              id="f-room-rows"
+              type="number"
+              min="4"
+              max="12"
+              formControlName="soHang"
+              class="mono-input"
+            />
+            @if (roomForm.controls.soHang.touched && roomForm.controls.soHang.invalid) {
+              <span class="field-error">Từ 4 đến 12 hàng.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="f-room-cols">Số cột ghế (6–14) *</label>
+            <input
+              id="f-room-cols"
+              type="number"
+              min="6"
+              max="14"
+              formControlName="soCot"
+              class="mono-input"
+            />
+            @if (roomForm.controls.soCot.touched && roomForm.controls.soCot.invalid) {
+              <span class="field-error">Từ 6 đến 14 cột.</span>
+            }
+          </div>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeModal()" [disabled]="isSavingRoom()">
+            Hủy
+          </button>
+          <button type="submit" class="primary-btn" [disabled]="isSavingRoom()">
+            {{ isSavingRoom() ? 'Đang lưu...' : 'Lưu phòng chiếu' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Room Confirmation Modal -->
+@if (deletingRoom()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-room-title">
+    <div class="modal-card modal-card--sm">
+      <h2 id="delete-room-title" class="modal-title">Xác nhận xóa phòng chiếu</h2>
+      <p class="modal-desc">
+        Bạn có chắc chắn muốn xóa <strong>"{{ deletingRoom()?.tenPhong }}"</strong> khỏi hệ thống?
+      </p>
+
+      @if (deleteError()) {
+        <div class="error-banner" role="alert">{{ deleteError() }}</div>
+      }
+
+      <footer class="modal-footer">
+        <button type="button" class="secondary-btn" (click)="closeDeleteModal()" [disabled]="isDeletingRoom()">
+          Giữ lại
+        </button>
+        <button type="button" class="danger-btn" (click)="confirmDeleteRoom()" [disabled]="isDeletingRoom()">
+          {{ isDeletingRoom() ? 'Đang xóa...' : 'Xóa phòng' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="toast-floating" role="status">
+    <span class="material-symbols-outlined">check_circle</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}
