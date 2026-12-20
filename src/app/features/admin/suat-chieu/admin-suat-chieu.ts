@@ -111,6 +111,7 @@ export class AdminSuatChieu implements OnInit, OnDestroy {
           ngayKetThuc: null,
           gioiHanDoTuoi: editing.gioiHanDoTuoi,
           poster: editing.poster,
+          anhNen: null,
           trailer: null,
           ngonNgu: null,
           trangThai: 'Ngung chieu',

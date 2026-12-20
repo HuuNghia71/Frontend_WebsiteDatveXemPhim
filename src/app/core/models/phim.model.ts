@@ -14,6 +14,7 @@ export interface Phim {
   ngayKetThuc: string | null;   // YYYY-MM-DD
   gioiHanDoTuoi: number | null;
   poster: string | null;
+  anhNen: string | null;
   trailer: string | null;
   ngonNgu: string | null;
   trangThai: 'Dang chieu' | 'Sap chieu' | 'Ngung chieu' | string;
@@ -21,6 +22,7 @@ export interface Phim {
   diemTrungBinh: number;
   soLuotDanhGia: number;
   tongSuatChieu: number;
+  soVeDaDat?: number;
 }
 
 export interface PagedPhimResult {
@@ -42,6 +44,7 @@ export interface CreateUpdatePhimRequest {
   ngayKetThuc: string | null;
   gioiHanDoTuoi: number | null;
   poster: string | null;
+  anhNen: string | null;
   trailer: string | null;
   ngonNgu: string | null;
   trangThai: string;

@@ -1,0 +1,110 @@
+<div class="client-shell">
+  <!-- Sticky Topbar (scrolls smoothly between Trang chủ & Phim without reload) -->
+  <app-client-topbar
+    [activeKey]="activeNavKey()"
+    [scrollMode]="true"
+    (sectionSelect)="scrollToSection($event)"
+  />
+
+  <!-- Full-Bleed Editorial Hero Showcase (replays sequentially whenever scrolled back into view) -->
+  <section
+    id="top"
+    class="hero-section"
+    [class.is-revealed]="heroVisible()"
+    aria-label="Giới thiệu Aura Cinema"
+  >
+    @for (slide of [currentSlide()]; track slide.id + '-' + heroPlayKey()) {
+      <img
+        [src]="slide.banner"
+        [alt]="'Phim nổi bật ' + slide.title + ' tại Aura Cinema'"
+        class="hero-bg-img"
+        [class.hero-bg-img--poster-fallback]="slide.isPosterFallback"
+      />
+    }
+    <div class="hero-gradient" aria-hidden="true"></div>
+
+    <!-- Top visual spacer -->
+    <div class="hero-spacer" aria-hidden="true"></div>
+
+    <!-- Centered Headline & Dual CTAs (Sequential top -> bottom) -->
+    @for (playKey of [heroPlayKey()]; track playKey) {
+      <div class="hero-center">
+        @for (slide of [currentSlide()]; track slide.id) {
+          <span class="hero-eyebrow">{{ slide.eyebrow }}</span>
+        }
+
+        <h1 class="hero-title">
+          Aura Cinema<span class="hero-title-dot">.</span>
+        </h1>
+
+        @for (slide of [currentSlide()]; track slide.id) {
+          <p class="hero-desc">{{ slide.desc }}</p>
+        }
+
+        <div class="hero-cta-group">
+          <button type="button" class="cta-primary" (click)="scrollToSection('phim')">
+            <span>Đặt vé ngay</span>
+            <span class="cta-primary-icon" aria-hidden="true">
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </span>
+          </button>
+
+          <button type="button" class="cta-secondary" (click)="scrollToSection('phim')">
+            <span>Xem phim</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Hero Stats, Slide Switcher & Scroll Cue -->
+      <div class="hero-bottom">
+        <!-- Left Stats -->
+        <div class="hero-stats">
+          <div class="stat-item" style="--stagger: 0">
+            <span class="stat-label">Phim mùa này</span>
+            <strong class="stat-value tabular-nums">{{ movieCount() }}</strong>
+          </div>
+          <div class="stat-item" style="--stagger: 1">
+            <span class="stat-label">Phòng chiếu</span>
+            <strong class="stat-value tabular-nums">{{ roomCount() }}</strong>
+          </div>
+          <div class="stat-item" style="--stagger: 2">
+            <span class="stat-label">Ghế ngồi</span>
+            <strong class="stat-value tabular-nums">{{ seatCount() }}</strong>
+          </div>
+        </div>
+
+        <!-- Center Slide Switcher -->
+        <div class="slide-switcher">
+          <div class="slide-bars" role="tablist" aria-label="Chọn phim nổi bật">
+            @for (slide of heroSlides(); track slide.id; let idx = $index) {
+              <button
+                type="button"
+                role="tab"
+                class="slide-bar"
+                [class.slide-bar--active]="idx === activeHeroIndex()"
+                [attr.aria-selected]="idx === activeHeroIndex()"
+                [attr.aria-label]="'Chọn ' + slide.title"
+                (click)="selectSlide(idx)"
+              ></button>
+            }
+          </div>
+          @for (slide of [currentSlide()]; track slide.id) {
+            <span class="slide-label">{{ slide.title.toUpperCase() }}</span>
+          }
+        </div>
+
+        <!-- Right Scroll Cue -->
+        <button type="button" class="scroll-cue" (click)="scrollToSection('phim')">
+          <span>CUỘN XUỐNG</span>
+          <span class="material-symbols-outlined scroll-cue-arrow" aria-hidden="true">south</span>
+        </button>
+      </div>
+    }
+  </section>
+
+  <!-- Phần Phim nhúng trực tiếp ngay bên dưới Hero để cuộn mượt không tải lại -->
+  <div id="phim-section" class="embedded-phim-anchor">
+    <app-client-phim [embedded]="true" />
+  </div>
+</div>

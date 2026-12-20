@@ -663,6 +663,65 @@
           </div>
         </div>
 
+        <!-- Ảnh nền ngang 16:9 (Hero / Spotlight) -->
+        <div class="form-field">
+          <label>Ảnh nền ngang 16:9 (Hiển thị trên Banner Trang chủ)</label>
+          <div class="poster-upload-row">
+            <div class="backdrop-preview-box">
+              @if (movieForm.controls.anhNen.value) {
+                <img
+                  [src]="movieForm.controls.anhNen.value"
+                  alt="Xem trước ảnh nền phim"
+                  class="poster-img"
+                />
+              } @else {
+                <div class="poster-fallback">
+                  <span class="material-symbols-outlined">panorama</span>
+                </div>
+              }
+            </div>
+
+            <div class="poster-upload-controls">
+              <div class="poster-btn-group">
+                <label class="upload-file-btn" [class.upload-file-btn--disabled]="isUploadingBackdrop()">
+                  <span class="material-symbols-outlined" aria-hidden="true">upload</span>
+                  <span>{{ isUploadingBackdrop() ? 'Đang tải ảnh nền...' : 'Chọn ảnh nền (16:9)' }}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    hidden
+                    [disabled]="isUploadingBackdrop()"
+                    (change)="onBackdropFileSelected($event)"
+                  />
+                </label>
+
+                @if (movieForm.controls.anhNen.value) {
+                  <button
+                    type="button"
+                    class="action-btn action-btn--delete"
+                    (click)="clearBackdrop()"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                    <span>Gỡ ảnh</span>
+                  </button>
+                }
+              </div>
+
+              <span class="upload-hint">
+                Khuyến nghị ảnh ngang 16:9 (1920×1080). Nếu bỏ trống, Trang chủ sẽ tự dùng ảnh Poster.
+              </span>
+
+              <input
+                id="f-backdrop"
+                type="text"
+                formControlName="anhNen"
+                placeholder="/uploads/backdrops/... hoặc https://..."
+                class="mono-input"
+              />
+            </div>
+          </div>
+        </div>
+
         <div class="form-field">
           <label for="f-trailer">URL Trailer</label>
           <input id="f-trailer" type="url" formControlName="trailer" placeholder="https://youtube.com/..." />
@@ -674,10 +733,10 @@
         </div>
 
         <footer class="modal-footer">
-          <button type="button" class="secondary-btn" (click)="closeModal()" [disabled]="isSaving() || isUploadingPoster()">
+          <button type="button" class="secondary-btn" (click)="closeModal()" [disabled]="isSaving() || isUploadingPoster() || isUploadingBackdrop()">
             Hủy
           </button>
-          <button type="submit" class="primary-btn" [disabled]="isSaving() || isUploadingPoster()">
+          <button type="submit" class="primary-btn" [disabled]="isSaving() || isUploadingPoster() || isUploadingBackdrop()">
             {{ isSaving() ? 'Đang lưu...' : 'Lưu phim' }}
           </button>
         </footer>

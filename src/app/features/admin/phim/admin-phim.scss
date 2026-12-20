@@ -1010,6 +1010,16 @@
   background-color: var(--surface-container);
 }
 
+.backdrop-preview-box {
+  width: 152px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  background-color: var(--surface-container);
+}
+
 .poster-upload-controls {
   flex: 1;
   min-width: 0;

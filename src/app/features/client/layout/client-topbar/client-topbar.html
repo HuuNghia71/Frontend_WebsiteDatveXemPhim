@@ -1,0 +1,157 @@
+<header class="client-topbar">
+  <div class="topbar-inner">
+    <!-- Left: AURA CINEMA Logo -->
+    <a routerLink="/" class="brand-link" (click)="onNavItemClick(navItems[0], $event)">
+      <div class="brand-logo-wrap">
+        @if (!logoFailed()) {
+          <img
+            [src]="logoUrl"
+            alt="Logo AURA CINEMA"
+            class="brand-logo-img"
+            (error)="logoFailed.set(true)"
+          />
+        } @else {
+          <span class="material-symbols-outlined icon-filled brand-logo-fallback">movie</span>
+        }
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">AURA</span>
+        <span class="brand-sub">CINEMA</span>
+      </div>
+    </a>
+
+    <!-- Center: Primary Navigation Pill -->
+    <nav class="nav-pill" aria-label="Menu chính">
+      @for (item of navItems; track item.id) {
+        <a
+          [routerLink]="item.route"
+          [fragment]="item.fragment"
+          class="nav-item"
+          [class.nav-item--active]="activeKey === item.id"
+          [attr.aria-current]="activeKey === item.id ? 'page' : null"
+          (click)="onNavItemClick(item, $event)"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <!-- Right: Swapped Actions — Left: Theme Toggle (Ngày/Đêm), Right: Đăng nhập -->
+    <div class="topbar-actions">
+      <button
+        type="button"
+        class="btn-theme-toggle"
+        [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'"
+        [title]="themeService.isDark() ? 'Chế độ Tối — nhấn để chuyển Sáng' : 'Chế độ Sáng — nhấn để chuyển Tối'"
+        (click)="toggleTheme()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">
+          {{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}
+        </span>
+        <span>{{ themeService.isDark() ? 'Sáng' : 'Tối' }}</span>
+      </button>
+
+      <button type="button" class="btn-login-primary" (click)="onOpenLogin()">
+        <span class="material-symbols-outlined" aria-hidden="true">
+          {{ isAdminLoggedIn ? 'admin_panel_settings' : 'person' }}
+        </span>
+        <span>{{ isAdminLoggedIn ? 'Quản trị' : 'Đăng nhập' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-mobile-menu"
+        aria-label="Mở menu điều hướng"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        (click)="toggleMobileMenu()"
+      >
+        <span class="material-symbols-outlined">{{ mobileMenuOpen() ? 'close' : 'menu' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Dropdown Navigation -->
+  @if (mobileMenuOpen()) {
+    <nav class="mobile-nav" aria-label="Menu di động">
+      @for (item of navItems; track item.id) {
+        <a
+          [routerLink]="item.route"
+          [fragment]="item.fragment"
+          class="mobile-nav-item"
+          [class.mobile-nav-item--active]="activeKey === item.id"
+          (click)="onNavItemClick(item, $event)"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  }
+</header>
+
+<!-- Shared Login Modal -->
+@if (showLoginModal()) {
+  <div class="login-backdrop" (click)="closeLoginModal()">
+    <div
+      class="login-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="aura-login-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="login-header">
+        <h2 id="aura-login-title">Đăng nhập Aura Cinema</h2>
+        <button
+          type="button"
+          class="login-close-btn"
+          aria-label="Đóng đăng nhập"
+          (click)="closeLoginModal()"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form class="login-form" (ngSubmit)="submitLogin()" novalidate>
+        @if (loginError()) {
+          <div class="login-error" role="alert">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ loginError() }}</span>
+          </div>
+        }
+
+        <label class="login-field">
+          <span>Tên đăng nhập hoặc Email</span>
+          <input
+            type="text"
+            name="identifier"
+            required
+            autocomplete="username"
+            placeholder="admin hoặc email của bạn"
+            [ngModel]="loginIdentifier()"
+            (ngModelChange)="loginIdentifier.set($event)"
+            [disabled]="isLoggingIn()"
+          />
+        </label>
+
+        <label class="login-field">
+          <span>Mật khẩu</span>
+          <input
+            type="password"
+            name="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            [ngModel]="loginPassword()"
+            (ngModelChange)="loginPassword.set($event)"
+            [disabled]="isLoggingIn()"
+          />
+        </label>
+
+        <button type="submit" class="login-submit-btn" [disabled]="isLoggingIn()">
+          {{ isLoggingIn() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
+        </button>
+      </form>
+    </div>
+  </div>
+}

@@ -66,6 +66,7 @@ export class AdminPhim implements OnInit {
   protected readonly editingMovie = signal<Phim | null>(null);
   protected readonly selectedFormGenreIds = signal<number[]>([]);
   protected readonly isUploadingPoster = signal(false);
+  protected readonly isUploadingBackdrop = signal(false);
   protected readonly isSaving = signal(false);
   protected readonly modalError = signal('');
 
@@ -85,6 +86,7 @@ export class AdminPhim implements OnInit {
     dienVien: ['', [Validators.maxLength(500)]],
     ngonNgu: ['Tiếng Việt - Phụ đề', [Validators.maxLength(50)]],
     poster: ['', [Validators.maxLength(500)]],
+    anhNen: ['', [Validators.maxLength(500)]],
     trailer: ['', [Validators.maxLength(500)]],
     moTa: [''],
   });
@@ -279,6 +281,7 @@ export class AdminPhim implements OnInit {
       dienVien: '',
       ngonNgu: 'Tiếng Việt - Phụ đề',
       poster: '',
+      anhNen: '',
       trailer: '',
       moTa: '',
     });
@@ -300,6 +303,7 @@ export class AdminPhim implements OnInit {
       dienVien: movie.dienVien ?? '',
       ngonNgu: movie.ngonNgu ?? '',
       poster: movie.poster ?? '',
+      anhNen: movie.anhNen ?? '',
       trailer: movie.trailer ?? '',
       moTa: movie.moTa ?? '',
     });
@@ -308,7 +312,7 @@ export class AdminPhim implements OnInit {
   }
 
   protected closeModal(): void {
-    if (this.isSaving() || this.isUploadingPoster()) return;
+    if (this.isSaving() || this.isUploadingPoster() || this.isUploadingBackdrop()) return;
     this.isModalOpen.set(false);
   }
 
@@ -348,6 +352,44 @@ export class AdminPhim implements OnInit {
 
   protected clearPoster(): void {
     this.movieForm.controls.poster.setValue('');
+  }
+
+  protected onBackdropFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.modalError.set('Vui lòng chọn đúng file hình ảnh (.jpg, .png, .webp).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.modalError.set('Dung lượng ảnh tối đa là 5 MB.');
+      return;
+    }
+
+    this.isUploadingBackdrop.set(true);
+    this.modalError.set('');
+
+    this.uploadService.uploadBackdrop(file).subscribe({
+      next: (res) => {
+        this.isUploadingBackdrop.set(false);
+        this.movieForm.controls.anhNen.setValue(res.url);
+        this.showToast('Đã tải ảnh nền (16:9) lên máy chủ.');
+      },
+      error: (err) => {
+        this.isUploadingBackdrop.set(false);
+        this.modalError.set(
+          err.error?.message || 'Không thể tải ảnh nền lên máy chủ.'
+        );
+      },
+    });
+  }
+
+  protected clearBackdrop(): void {
+    this.movieForm.controls.anhNen.setValue('');
   }
 
   protected isGenreSelected(theLoaiId: number): boolean {
@@ -472,6 +514,12 @@ export class AdminPhim implements OnInit {
       return;
     }
 
+    const anhNen = raw.anhNen.trim();
+    if (anhNen && !anhNen.startsWith('/uploads/') && !/^https?:\/\/.+/i.test(anhNen)) {
+      this.modalError.set('Đường dẫn Ảnh nền phải là ảnh tải lên (/uploads/...) hoặc URL http(s) hợp lệ.');
+      return;
+    }
+
     this.isSaving.set(true);
     this.modalError.set('');
 
@@ -485,7 +533,8 @@ export class AdminPhim implements OnInit {
       daoDien: raw.daoDien.trim() || null,
       dienVien: raw.dienVien.trim() || null,
       ngonNgu: raw.ngonNgu.trim() || null,
-      poster: raw.poster.trim() || null,
+      poster: poster || null,
+      anhNen: anhNen || null,
       trailer: raw.trailer.trim() || null,
       moTa: raw.moTa.trim() || null,
       theLoaiIds: this.selectedFormGenreIds(),

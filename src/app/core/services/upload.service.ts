@@ -19,6 +19,12 @@ export class UploadService {
     return this.api.post<UploadResponse>('upload/poster', formData);
   }
 
+  uploadBackdrop(file: File): Observable<UploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.api.post<UploadResponse>('upload/backdrop', formData);
+  }
+
   uploadProductImage(file: File): Observable<UploadResponse> {
     const formData = new FormData();
     formData.append('file', file);

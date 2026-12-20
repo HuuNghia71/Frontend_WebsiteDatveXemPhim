@@ -42,6 +42,10 @@ export class PhimService {
     return this.api.get<Phim>(`phim/${id}`);
   }
 
+  getNoiBat(top = 3): Observable<Phim[]> {
+    return this.api.get<Phim[]>('phim/noi-bat', { top });
+  }
+
   getSuatChieusByDate(phimId: number, ngay?: string): Observable<PhimSuatChieuTheoNgay> {
     const params: Record<string, string> = {};
     if (ngay) {

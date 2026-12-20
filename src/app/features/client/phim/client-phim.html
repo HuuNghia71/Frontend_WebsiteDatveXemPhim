@@ -1,0 +1,607 @@
+<div class="client-phim-shell" [class.client-phim-shell--embedded]="embedded">
+  <!-- Shared Topbar (only shown on standalone /phim route) -->
+  @if (!embedded) {
+    <app-client-topbar activeKey="phim" />
+  }
+
+  <!-- Khung Phim đầy màn hình (Khám phá kho phim + Spotlight + Dãy 8 poster) -->
+  <div
+    class="phim-full-stage"
+    data-reveal="stage"
+    [class.is-revealed]="stageVisible()"
+    [class.is-manual-switch]="isManualSpotlightSwitch()"
+  >
+    <!-- 1. KHÁM PHÁ KHO PHIM (Đặt trên cùng, ngay dưới thanh Topbar) -->
+    <section class="discover-bar-section" aria-label="Tìm kiếm và chọn thể loại phim">
+    @for (sKey of [stagePlayKey()]; track sKey) {
+    <div class="discover-bar-inner">
+      @if (errorMessage()) {
+        <div class="error-banner" role="alert">
+          <span class="material-symbols-outlined">error</span>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <div class="filter-top-row">
+        <div class="filter-heading">
+          <h2>Khám phá kho phim</h2>
+          <p>Tìm phim theo tên hoặc chọn thể loại để lọc danh sách phim đang chiếu và sắp chiếu.</p>
+        </div>
+
+        <div class="search-tools-group">
+          <div class="movie-count-badge tabular-nums" aria-live="polite">
+            <span class="material-symbols-outlined" aria-hidden="true">movie</span>
+            <span><strong>{{ filteredMovies().length }}</strong> phim</span>
+          </div>
+
+          <label class="search-box">
+            <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+            <input
+              type="text"
+              placeholder="Tìm tên phim, đạo diễn, thể loại..."
+              aria-label="Tìm phim theo tên"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+            @if (searchQuery().trim()) {
+              <button
+                type="button"
+                class="search-clear-btn"
+                aria-label="Xóa từ khóa tìm kiếm"
+                (click)="clearSearch()"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            }
+          </label>
+        </div>
+      </div>
+
+      <div class="genre-bar">
+        <div class="genre-chips" role="group" aria-label="Chọn thể loại phim">
+          <span class="genre-label">Thể loại:</span>
+          <button
+            type="button"
+            class="genre-chip"
+            [class.genre-chip--active]="selectedGenreId() === 'all'"
+            (click)="selectGenre('all')"
+          >
+            Tất cả
+          </button>
+
+          @for (g of genres(); track g.theLoaiId) {
+            <button
+              type="button"
+              class="genre-chip"
+              [class.genre-chip--active]="selectedGenreId() === g.theLoaiId"
+              (click)="selectGenre(g.theLoaiId)"
+            >
+              {{ g.tenTheLoai }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+      }
+  </section>
+
+  <!-- 2. SPOTLIGHT SHOWCASE & NUMBERED POSTER STRIP -->
+  <section class="spotlight-section" aria-label="Phim nổi bật Aura Cinema">
+    @if (spotlightMovie(); as activeSpot) {
+      @for (spot of [activeSpot]; track spot.phimId + '-' + stagePlayKey()) {
+        <img
+          [src]="getBackdropUrl(spot)"
+          [alt]="'Ảnh nền phim ' + spot.tenPhim"
+          class="spotlight-bg"
+          [class.spotlight-bg--poster-fallback]="isUsingPosterFallback(spot)"
+        />
+      }
+      <div class="spotlight-gradient-x" aria-hidden="true"></div>
+      <div class="spotlight-gradient-y" aria-hidden="true"></div>
+
+      <div class="spotlight-container">
+        <!-- Spotlight Details (re-animates sequentially top -> bottom) -->
+        @for (spot of [activeSpot]; track spot.phimId + '-' + stagePlayKey()) {
+          <div class="spotlight-details">
+            <div class="spotlight-badges">
+              <span class="spot-date-badge tabular-nums">
+                {{ isNowShowing(spot) ? 'KHỞI CHIẾU ' : 'DỰ KIẾN ' }}{{ formatDateVN(spot.ngayKhoiChieu) }}
+              </span>
+
+              <span class="spot-rating-badge tabular-nums">
+                <span class="material-symbols-outlined icon-filled star-icon" aria-hidden="true">star</span>
+                <span>{{ formatRating(spot) }}</span>
+              </span>
+            </div>
+
+            <h2 class="spotlight-title">{{ spot.tenPhim.toUpperCase() }}</h2>
+
+            <div class="spotlight-meta">
+              <span class="meta-chip meta-chip--age">{{ formatAge(spot.gioiHanDoTuoi) }}</span>
+              <span class="meta-chip meta-chip--duration tabular-nums">
+                <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                <span>{{ spot.thoiLuong }} phút</span>
+              </span>
+              @for (tl of spot.theLoais; track tl.theLoaiId) {
+                <span class="meta-chip meta-chip--genre">{{ tl.tenTheLoai }}</span>
+              } @empty {
+                <span class="meta-chip meta-chip--genre">Chưa phân loại</span>
+              }
+            </div>
+
+            <div class="spotlight-lang-line">
+              <span class="material-symbols-outlined" aria-hidden="true">translate</span>
+              <span class="lang-label">Ngôn ngữ:</span>
+              <strong class="lang-value">{{ spot.ngonNgu || 'Đang cập nhật' }}</strong>
+            </div>
+
+            <p class="spotlight-desc">
+              {{ spot.moTa || 'Khám phá tác phẩm điện ảnh đặc sắc với hình ảnh sắc nét và âm thanh sống động tại hệ thống rạp Aura Cinema.' }}
+            </p>
+
+            <!-- Swapped Buttons: Left = Xem trailer, Right = Đặt ngay -->
+            <div class="spotlight-actions">
+              <button type="button" class="spot-btn-trailer" (click)="openTrailerModal(spot)">
+                <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+                <span>Xem trailer</span>
+              </button>
+
+              <button type="button" class="spot-btn-book" (click)="onBookNow(spot)">
+                <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+                <span>Đặt ngay</span>
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- Bottom Numbered Poster Strip (Wave animation on page change) -->
+        <div class="strip-wrapper">
+          <div class="strip-header">
+            <span class="strip-label">ĐANG MỞ BÁN &amp; SẮP CHIẾU</span>
+            <div class="strip-nav-btns">
+              <span class="strip-page-indicator tabular-nums">
+                Trang {{ safeStripPage() + 1 }} / {{ totalStripPages() }}
+              </span>
+              <button
+                type="button"
+                class="strip-arrow-btn"
+                aria-label="Danh sách 8 phim trước"
+                [disabled]="totalStripPages() <= 1"
+                (click)="prevStripPage()"
+              >
+                <span class="material-symbols-outlined">chevron_left</span>
+              </button>
+              <button
+                type="button"
+                class="strip-arrow-btn"
+                aria-label="Danh sách 8 phim tiếp theo"
+                [disabled]="totalStripPages() <= 1"
+                (click)="nextStripPage()"
+              >
+                <span class="material-symbols-outlined">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Poster Strip Cards: Wave staggered entrance on scroll reveal & page change -->
+          @for (pageKey of [safeStripPage() + '-' + stagePlayKey()]; track pageKey) {
+            <div class="spotlight-strip">
+              @for (entry of stripWindow().items; track entry.movie.phimId; let i = $index) {
+                @let isActive = entry.globalIndex === spotlightIndex();
+                <div
+                  class="strip-card"
+                  [style.--i]="i"
+                  [class.strip-card--active]="isActive"
+                  role="button"
+                  tabindex="0"
+                  (click)="selectSpotlight(entry.globalIndex)"
+                  (keydown.enter)="selectSpotlight(entry.globalIndex)"
+                >
+                  @if (entry.movie.poster) {
+                    <img
+                      [src]="entry.movie.poster"
+                      [alt]="entry.movie.tenPhim"
+                      class="strip-card-img"
+                      loading="lazy"
+                    />
+                  } @else {
+                    <div class="strip-card-fallback">
+                      <span class="material-symbols-outlined">movie</span>
+                    </div>
+                  }
+                  <div class="strip-card-vignette" aria-hidden="true"></div>
+
+                  <!-- Top-left: Number -->
+                  <span class="strip-num tabular-nums">{{ formatIndex(entry.globalIndex) }}</span>
+
+                  <!-- Top-right: Status Badge (Đang chiếu / Sắp chiếu) -->
+                  <span
+                    class="strip-status-badge"
+                    [class.strip-status-badge--now]="isNowShowing(entry.movie)"
+                    [class.strip-status-badge--soon]="!isNowShowing(entry.movie)"
+                  >
+                    {{ isNowShowing(entry.movie) ? 'Đang chiếu' : 'Sắp chiếu' }}
+                  </span>
+
+                  <!-- Bottom: Xem chi tiết button -->
+                  <button
+                    type="button"
+                    class="strip-detail-btn"
+                    [class.strip-detail-btn--active]="isActive"
+                    (click)="openDetailModal(entry.movie, $event)"
+                  >
+                    Xem chi tiết
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    } @else if (isLoading()) {
+      <div class="spotlight-loading">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang tải danh sách phim nổi bật...</span>
+      </div>
+    }
+  </section>
+  </div>
+
+  <!-- 3. DANH SÁCH PHIM ĐANG CHIẾU & SẮP CHIẾU -->
+  <main
+    id="danh-sach-phim"
+    class="catalog-main"
+    data-reveal="catalog"
+    [class.is-revealed]="catalogVisible()"
+  >
+    @if (isLoading()) {
+      <div class="empty-catalog-box">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang tải kho phim...</span>
+      </div>
+    } @else if (filteredMovies().length === 0) {
+      <div class="empty-catalog-box">
+        <span class="material-symbols-outlined">movie_off</span>
+        <h3>Không tìm thấy phim phù hợp</h3>
+        <p>Thử đổi từ khóa tìm kiếm hoặc chọn lại "Tất cả" thể loại.</p>
+        <button type="button" class="btn-reset-filter" (click)="resetFilters()">
+          Xóa bộ lọc
+        </button>
+      </div>
+    } @else {
+      @for (cKey of [catalogPlayKey()]; track cKey) {
+      <!-- Danh sách phim đang chiếu -->
+      <section id="phim-dang-chieu" class="movie-group-section" aria-label="Danh sách phim đang chiếu">
+        <div class="group-header">
+          <h3>Danh sách phim đang chiếu</h3>
+          <span class="group-pill group-pill--now tabular-nums">
+            {{ nowShowingMovies().length }} phim đang chiếu
+          </span>
+        </div>
+
+        @if (nowShowingMovies().length === 0) {
+          <p class="group-empty-note">Không có phim đang chiếu nào khớp bộ lọc hiện tại.</p>
+        } @else {
+          <div class="movies-grid">
+            @for (m of nowShowingMovies(); track m.phimId; let idx = $index) {
+              <article class="movie-card" [style.--i]="idx">
+                <div class="movie-card-top">
+                  <div
+                    class="movie-poster-wrap"
+                    role="button"
+                    tabindex="0"
+                    (click)="openDetailModal(m)"
+                    (keydown.enter)="openDetailModal(m)"
+                  >
+                    @if (m.poster) {
+                      <img [src]="m.poster" [alt]="'Poster phim ' + m.tenPhim" loading="lazy" />
+                    } @else {
+                      <div class="movie-poster-fallback">
+                        <span class="material-symbols-outlined">movie</span>
+                      </div>
+                    }
+                    <div class="poster-vignette" aria-hidden="true"></div>
+
+                    <span class="poster-age-badge">{{ formatAge(m.gioiHanDoTuoi) }}</span>
+
+                    <span class="poster-status-top-right poster-status-top-right--now">
+                      Đang chiếu
+                    </span>
+
+                    <div class="poster-bottom-bar tabular-nums">
+                      <span>{{ m.thoiLuong }} phút • ★ {{ formatRating(m) }}</span>
+                      <button
+                        type="button"
+                        class="poster-detail-chip"
+                        (click)="openDetailModal(m, $event)"
+                      >
+                        Xem chi tiết
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="movie-info">
+                    <h4 class="movie-title" (click)="openDetailModal(m)">{{ m.tenPhim }}</h4>
+                    <p class="movie-genre">{{ formatGenres(m) }}</p>
+                    @if (m.ngonNgu) {
+                      <p class="movie-lang">
+                        <span class="material-symbols-outlined" aria-hidden="true">translate</span>
+                        <span>{{ m.ngonNgu }}</span>
+                      </p>
+                    }
+                  </div>
+                </div>
+
+                <!-- Card Footer: Left = Xem trailer, Right = Đặt ngay -->
+                <footer class="movie-card-footer">
+                  <button type="button" class="card-btn-trailer" (click)="openTrailerModal(m, $event)">
+                    <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+                    <span>Xem trailer</span>
+                  </button>
+                  <button type="button" class="card-btn-book" (click)="onBookNow(m, $event)">
+                    <span>Đặt ngay</span>
+                  </button>
+                </footer>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Danh sách phim sắp chiếu -->
+      <section id="phim-sap-chieu" class="movie-group-section" aria-label="Danh sách phim sắp chiếu">
+        <div class="group-header">
+          <h3>Danh sách phim sắp chiếu</h3>
+          <span class="group-pill group-pill--soon tabular-nums">
+            {{ comingSoonMovies().length }} phim sắp chiếu
+          </span>
+        </div>
+
+        @if (comingSoonMovies().length === 0) {
+          <p class="group-empty-note">Không có phim sắp chiếu nào khớp bộ lọc hiện tại.</p>
+        } @else {
+          <div class="movies-grid">
+            @for (m of comingSoonMovies(); track m.phimId; let idx = $index) {
+              <article class="movie-card" [style.--i]="idx">
+                <div class="movie-card-top">
+                  <div
+                    class="movie-poster-wrap"
+                    role="button"
+                    tabindex="0"
+                    (click)="openDetailModal(m)"
+                    (keydown.enter)="openDetailModal(m)"
+                  >
+                    @if (m.poster) {
+                      <img [src]="m.poster" [alt]="'Poster phim ' + m.tenPhim" loading="lazy" />
+                    } @else {
+                      <div class="movie-poster-fallback">
+                        <span class="material-symbols-outlined">movie</span>
+                      </div>
+                    }
+                    <div class="poster-vignette" aria-hidden="true"></div>
+
+                    <span class="poster-age-badge">{{ formatAge(m.gioiHanDoTuoi) }}</span>
+
+                    <span class="poster-status-top-right poster-status-top-right--soon">
+                      Sắp chiếu
+                    </span>
+
+                    <div class="poster-bottom-bar tabular-nums">
+                      <span>DK: {{ formatDateVN(m.ngayKhoiChieu) }}</span>
+                      <button
+                        type="button"
+                        class="poster-detail-chip"
+                        (click)="openDetailModal(m, $event)"
+                      >
+                        Xem chi tiết
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="movie-info">
+                    <h4 class="movie-title" (click)="openDetailModal(m)">{{ m.tenPhim }}</h4>
+                    <p class="movie-genre">{{ formatGenres(m) }}</p>
+                    @if (m.ngonNgu) {
+                      <p class="movie-lang">
+                        <span class="material-symbols-outlined" aria-hidden="true">translate</span>
+                        <span>{{ m.ngonNgu }}</span>
+                      </p>
+                    }
+                  </div>
+                </div>
+
+                <!-- Card Footer: Left = Xem trailer, Right = Đặt ngay -->
+                <footer class="movie-card-footer">
+                  <button type="button" class="card-btn-trailer" (click)="openTrailerModal(m, $event)">
+                    <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+                    <span>Xem trailer</span>
+                  </button>
+                  <button type="button" class="card-btn-book" (click)="onBookNow(m, $event)">
+                    <span>Đặt ngay</span>
+                  </button>
+                </footer>
+              </article>
+            }
+          </div>
+        }
+      </section>
+      }
+    }
+  </main>
+
+  <!-- Footer -->
+  <footer class="client-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Hệ thống rạp chiếu phim Aura Cinema Việt Nam
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- Movie Detail Modal -->
+@if (detailMovie(); as m) {
+  <div class="modal-backdrop" (click)="closeDetailModal()">
+    <div
+      class="modal-dialog modal-dialog--detail"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="detail-modal-title">{{ m.tenPhim }}</h2>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeDetailModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="detail-body">
+        <div class="detail-poster">
+          @if (m.poster) {
+            <img [src]="m.poster" [alt]="m.tenPhim" />
+          } @else {
+            <div class="movie-poster-fallback">
+              <span class="material-symbols-outlined">movie</span>
+            </div>
+          }
+        </div>
+
+        <div class="detail-info">
+          <div class="detail-pills">
+            <span
+              class="detail-status-pill"
+              [class.detail-status-pill--now]="isNowShowing(m)"
+              [class.detail-status-pill--soon]="!isNowShowing(m)"
+            >
+              {{ isNowShowing(m) ? 'Đang chiếu' : 'Sắp chiếu' }}
+            </span>
+            <span class="detail-age-pill">{{ formatAge(m.gioiHanDoTuoi) }}</span>
+            <span class="detail-rating-pill tabular-nums">
+              ★ {{ formatRating(m) }} ({{ m.soLuotDanhGia }} đánh giá)
+            </span>
+          </div>
+
+          <p class="detail-meta tabular-nums">
+            {{ formatGenres(m) }} • {{ m.thoiLuong }} phút • Khởi chiếu {{ formatDateVN(m.ngayKhoiChieu) }}
+          </p>
+
+          <p class="detail-line">
+            <strong>Ngôn ngữ:</strong> {{ m.ngonNgu || 'Đang cập nhật' }}
+          </p>
+          @if (m.daoDien) {
+            <p class="detail-line"><strong>Đạo diễn:</strong> {{ m.daoDien }}</p>
+          }
+          @if (m.dienVien) {
+            <p class="detail-line"><strong>Diễn viên:</strong> {{ m.dienVien }}</p>
+          }
+
+          <p class="detail-desc">
+            {{ m.moTa || 'Chưa có mô tả chi tiết cho phim này.' }}
+          </p>
+
+          <!-- Real Showtimes Preview for Today -->
+          <div class="detail-schedule-box">
+            <span class="detail-schedule-title">
+              Suất chiếu ngày {{ formatDateVN(detailSchedule()?.ngayChieu ?? null) }}
+            </span>
+            @if (isLoadingDetailSchedule()) {
+              <span class="detail-schedule-hint">Đang tải suất chiếu...</span>
+            } @else if (detailSchedule() && detailSchedule()!.phongChieus.length > 0) {
+              <div class="detail-slots-list">
+                @for (room of detailSchedule()!.phongChieus; track room.phongChieuId) {
+                  @for (slot of room.suatChieus; track slot.suatChieuId) {
+                    <span class="detail-slot-chip tabular-nums">
+                      {{ formatTimeHHMM(slot.thoiGianBatDau) }} • {{ room.tenPhong }}
+                    </span>
+                  }
+                }
+              </div>
+            } @else {
+              <span class="detail-schedule-hint">Chưa có suất chiếu mở bán trong ngày này.</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="modal-btn-secondary" (click)="closeDetailModal()">Đóng</button>
+        <button type="button" class="modal-btn-secondary" (click)="openTrailerModal(m)">
+          <span class="material-symbols-outlined icon-filled">play_arrow</span>
+          <span>Xem trailer</span>
+        </button>
+        <button type="button" class="modal-btn-primary" (click)="onBookNow(m)">
+          <span class="material-symbols-outlined">confirmation_number</span>
+          <span>Đặt ngay</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Trailer Modal -->
+@if (trailerMovie(); as tm) {
+  <div class="modal-backdrop" (click)="closeTrailerModal()">
+    <div
+      class="modal-dialog modal-dialog--trailer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="trailer-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="trailer-modal-title">Trailer: {{ tm.tenPhim }}</h2>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeTrailerModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="trailer-frame-wrap">
+        @if (trailerEmbedUrl(); as safeUrl) {
+          <iframe
+            [src]="safeUrl"
+            title="Trailer phim {{ tm.tenPhim }}"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        } @else {
+          <img [src]="getBackdropUrl(tm)" [alt]="tm.tenPhim" class="trailer-fallback-img" />
+          <div class="trailer-fallback-overlay">
+            <div class="trailer-play-circle">
+              <span class="material-symbols-outlined icon-filled">play_arrow</span>
+            </div>
+            @if (tm.trailer) {
+              <a [href]="tm.trailer" target="_blank" rel="noopener noreferrer" class="trailer-ext-link">
+                Mở trailer trong tab mới
+              </a>
+            } @else {
+              <span class="trailer-no-link">Phim này chưa cập nhật đường dẫn trailer</span>
+            }
+          </div>
+        }
+      </div>
+
+      <p class="trailer-desc">
+        {{ tm.moTa || ('Khởi chiếu: ' + formatDateVN(tm.ngayKhoiChieu)) }}
+      </p>
+
+      <footer class="modal-footer">
+        <button type="button" class="modal-btn-primary" (click)="closeTrailerModal()">Đóng</button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="toast-floating" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">confirmation_number</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}
