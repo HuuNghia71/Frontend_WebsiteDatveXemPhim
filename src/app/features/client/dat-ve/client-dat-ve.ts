@@ -16,9 +16,9 @@ import { Phim } from '../../../core/models/phim.model';
 import { Ghe, PhongChieu, PhongChieuSeatMap } from '../../../core/models/phong-chieu.model';
 import { Combo } from '../../../core/models/san-pham.model';
 import { SuatChieuDetail } from '../../../core/models/suat-chieu.model';
+import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
-import { SanPhamService } from '../../../core/services/san-pham.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
 
@@ -65,7 +65,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly suatChieuService = inject(SuatChieuService);
   private readonly phongChieuService = inject(PhongChieuService);
-  private readonly sanPhamService = inject(SanPhamService);
+  private readonly bookingCache = inject(BookingFlowCacheService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -78,6 +78,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
   readonly featuredCombo = signal<Combo | null>(null);
 
   readonly isLoading = signal(true);
+  readonly isLoadingShowtimes = signal(false);
   readonly errorMessage = signal('');
 
   // Interactive Booking Step 1 State
@@ -331,29 +332,66 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 
+    // Non-blocking session-cached rooms & featured combo (never block page entry!)
+    this.bookingCache.getRoomsCached().subscribe((rooms) => {
+      this.allRooms.set(rooms);
+    });
+    this.bookingCache.getCombosCached().subscribe((combos) => {
+      const bestCombo =
+        [...combos].sort((a, b) => b.soLuongDaBan - a.soLuongDaBan || a.giaCombo - b.giaCombo)[0] ??
+        null;
+      this.featuredCombo.set(bestCombo);
+    });
+
     this.route.paramMap
       .pipe(
         switchMap((params) => {
-          this.isLoading.set(true);
           this.errorMessage.set('');
-          this.stageReady.set(false);
-
           const rawId = Number(params.get('phimId'));
           const preselectShowtimeId = Number(this.route.snapshot.queryParamMap.get('suatChieuId')) || null;
 
           if (rawId > 0) {
+            const cachedMovie = this.bookingCache.getMovie(rawId);
+            if (cachedMovie) {
+              // Instant 0ms paint using cached movie from Home/Phim while showtimes load in background
+              this.movie.set(cachedMovie);
+              this.allShowtimes.set([]);
+              this.isLoading.set(false);
+              this.isLoadingShowtimes.set(true);
+              this.stageReady.set(false);
+              requestAnimationFrame(() => {
+                this.stageReady.set(true);
+                this.observeBottomStrip();
+              });
+
+              return this.suatChieuService
+                .getAll({ phimId: rawId, trangThai: 'Dang mo ban' })
+                .pipe(
+                  catchError(() => of([] as SuatChieuDetail[])),
+                  switchMap((showtimes) =>
+                    of({ movie: cachedMovie, showtimes, preselectShowtimeId, fromCache: true })
+                  )
+                );
+            }
+
+            // Direct URL reload without cache: only wait for movie + showtimes (not rooms/combos)
+            this.isLoading.set(true);
+            this.isLoadingShowtimes.set(true);
+            this.stageReady.set(false);
             return forkJoin({
               movie: this.phimService.getById(rawId).pipe(catchError(() => of(null))),
               showtimes: this.suatChieuService
                 .getAll({ phimId: rawId, trangThai: 'Dang mo ban' })
                 .pipe(catchError(() => of([] as SuatChieuDetail[]))),
-              rooms: this.phongChieuService.getAll(undefined, true).pipe(catchError(() => of([] as PhongChieu[]))),
-              combos: this.sanPhamService.getAllCombos(undefined, true).pipe(catchError(() => of([] as Combo[]))),
               preselectShowtimeId: of(preselectShowtimeId),
+              fromCache: of(false),
             });
           }
 
           // No phimId provided (/dat-ve): pick first active movie automatically
+          this.isLoading.set(true);
+          this.isLoadingShowtimes.set(true);
+          this.stageReady.set(false);
           return this.phimService.getAll('', 'Dang chieu', null, 1, 1).pipe(
             catchError(() => of(null)),
             switchMap((paged) => {
@@ -362,50 +400,47 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
                 return of({
                   movie: null,
                   showtimes: [] as SuatChieuDetail[],
-                  rooms: [] as PhongChieu[],
-                  combos: [] as Combo[],
                   preselectShowtimeId: null,
+                  fromCache: false,
                 });
               }
-              return forkJoin({
-                movie: of(firstMovie),
-                showtimes: this.suatChieuService
-                  .getAll({ phimId: firstMovie.phimId, trangThai: 'Dang mo ban' })
-                  .pipe(catchError(() => of([] as SuatChieuDetail[]))),
-                rooms: this.phongChieuService.getAll(undefined, true).pipe(catchError(() => of([] as PhongChieu[]))),
-                combos: this.sanPhamService.getAllCombos(undefined, true).pipe(catchError(() => of([] as Combo[]))),
-                preselectShowtimeId: of(preselectShowtimeId),
-              });
+              return this.suatChieuService
+                .getAll({ phimId: firstMovie.phimId, trangThai: 'Dang mo ban' })
+                .pipe(
+                  catchError(() => of([] as SuatChieuDetail[])),
+                  switchMap((showtimes) =>
+                    of({ movie: firstMovie, showtimes, preselectShowtimeId, fromCache: false })
+                  )
+                );
             })
           );
         })
       )
       .subscribe({
-        next: ({ movie, showtimes, rooms, combos, preselectShowtimeId }) => {
+        next: ({ movie, showtimes, preselectShowtimeId, fromCache }) => {
           this.isLoading.set(false);
+          this.isLoadingShowtimes.set(false);
           if (!movie) {
             this.errorMessage.set('Không tìm thấy thông tin phim để đặt vé.');
             return;
           }
 
+          this.bookingCache.setMovie(movie);
           this.movie.set(movie);
           this.allShowtimes.set(showtimes);
-          this.allRooms.set(rooms);
-
-          const bestCombo =
-            [...combos].sort((a, b) => b.soLuongDaBan - a.soLuongDaBan || a.giaCombo - b.giaCombo)[0] ??
-            null;
-          this.featuredCombo.set(bestCombo);
-
           this.initializeSelection(showtimes, preselectShowtimeId);
+          this.sessionAnimKey.update((k) => k + 1);
 
-          requestAnimationFrame(() => {
-            this.stageReady.set(true);
-            this.observeBottomStrip();
-          });
+          if (!fromCache) {
+            requestAnimationFrame(() => {
+              this.stageReady.set(true);
+              this.observeBottomStrip();
+            });
+          }
         },
         error: () => {
           this.isLoading.set(false);
+          this.isLoadingShowtimes.set(false);
           this.errorMessage.set('Không thể tải dữ liệu đặt vé từ máy chủ.');
         },
       });

@@ -216,7 +216,12 @@
               </div>
 
               @for (sKey of [sessionAnimKey()]; track sKey) {
-                @if (filteredSessions().length > 0) {
+                @if (isLoadingShowtimes()) {
+                  <div class="empty-sessions-box">
+                    <span class="material-symbols-outlined spin">progress_activity</span>
+                    <p>Đang tải suất chiếu đang mở bán...</p>
+                  </div>
+                } @else if (filteredSessions().length > 0) {
                   <div class="session-grid">
                     @for (s of filteredSessions(); track s.suatChieuId; let i = $index) {
                       @let remaining = getRemainingSeats(s);

@@ -1,0 +1,595 @@
+<div class="checkout-shell">
+  <!-- Shared Topbar -->
+  <app-client-topbar activeKey="phim" />
+
+  <!-- Main Concessions & Ticket Total Stage -->
+  <main class="checkout-main" [class.is-ready]="pageReady()">
+    <!-- Ambient Atmospheric Movie Backdrop -->
+    @if (backdropUrl(); as bg) {
+      <div class="checkout-ambient" aria-hidden="true">
+        <img [src]="bg" alt="" class="checkout-ambient-img" />
+        <div class="checkout-ambient-fade"></div>
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="checkout-state-box">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang tải quầy bắp nước &amp; thông tin đơn vé...</span>
+      </div>
+    } @else if (errorMessage() || !showtime()) {
+      <div class="checkout-state-box">
+        <span class="material-symbols-outlined">receipt_long</span>
+        <h2>{{ errorMessage() || 'Không tìm thấy đơn đặt vé' }}</h2>
+        <p>Vui lòng chọn lại phim, suất chiếu và ghế ngồi để tiếp tục thanh toán.</p>
+        <a routerLink="/phim" class="checkout-fallback-btn">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Về danh sách phim</span>
+        </a>
+      </div>
+    } @else if (showtime(); as s) {
+      <div class="checkout-container">
+        <!-- Back Navigation + 3-Step Progress Indicator + Countdown -->
+        <div class="checkout-nav-bar anim-top">
+          <button type="button" class="back-seats-btn" (click)="goBackToSeatSelection()">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            <span>Chọn lại ghế</span>
+          </button>
+
+          <div class="nav-right-group">
+            <!-- Step Progress Pills (Matches Step 1 & Step 2) -->
+            <div class="steps-mini" aria-label="Tiến trình đặt vé">
+              <button
+                type="button"
+                class="step-chip step-chip--done step-chip--link"
+                title="Quay lại chọn suất chiếu"
+                (click)="goBackToShowtimes()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                <span>Suất chiếu</span>
+              </button>
+              <span class="material-symbols-outlined step-arrow" aria-hidden="true">chevron_right</span>
+              <button
+                type="button"
+                class="step-chip step-chip--done step-chip--link"
+                title="Quay lại chọn ghế"
+                (click)="goBackToSeatSelection()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                <span>Chọn ghế</span>
+              </button>
+              <span class="material-symbols-outlined step-arrow" aria-hidden="true">chevron_right</span>
+              <span class="step-chip step-chip--active">
+                <span class="step-num">03</span>
+                <span>Thanh toán</span>
+              </span>
+            </div>
+
+            <div class="hold-timer-pill tabular-nums" [class.hold-timer-pill--low]="isCountdownLow()">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>Giữ ghế: {{ formattedCountdown() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2-Column Main Layout: Left Snack Bar Grid (8 cols), Right Order Summary (4 cols) -->
+        <div class="checkout-grid">
+          <!-- Left Column: Snack & Combo Menu -->
+          <section aria-label="Quầy bắp nước và combo" class="concessions-col">
+            <header class="concessions-header anim-heading">
+              <div class="concessions-heading-text">
+                <span class="concessions-eyebrow">QUẦY F&amp;B • AURA CINEMA</span>
+                <h1 class="concessions-title">THÊM BẮP NƯỚC &amp; COMBO</h1>
+                <p class="concessions-subtitle">
+                  Chuẩn bị sẵn sàng tại quầy khi bạn đến rạp. Bạn có thể bỏ qua nếu chưa có nhu cầu.
+                </p>
+              </div>
+
+              @if (concessionCount() > 0) {
+                <button type="button" class="clear-snacks-btn" (click)="clearConcessions()">
+                  <span class="material-symbols-outlined" aria-hidden="true">delete_sweep</span>
+                  <span>Bỏ chọn ({{ concessionCount() }})</span>
+                </button>
+              }
+            </header>
+
+            <!-- Category Filter Pills -->
+            @if (availableCategories().length > 2) {
+              <div class="category-filter-bar anim-filters" role="group" aria-label="Lọc danh mục bắp nước">
+                @for (tab of availableCategories(); track tab.code) {
+                  <button
+                    type="button"
+                    class="cat-pill tabular-nums"
+                    [class.cat-pill--active]="activeCategory() === tab.code"
+                    (click)="selectCategory(tab.code)"
+                  >
+                    <span>{{ tab.label }}</span>
+                    <span class="cat-count">{{ tab.count }}</span>
+                  </button>
+                }
+              </div>
+            }
+
+            <!-- Scrollable 2-Column Concession Cards Area (ONLY this area scrolls on desktop) -->
+            <div class="concessions-scroll-area">
+              @for (fKey of [filterNonce()]; track fKey) {
+                <div class="concessions-cards-grid">
+                  @for (item of filteredConcessions(); track item.key; let idx = $index) {
+                    <article
+                      class="snack-card"
+                      [style.--i]="idx"
+                      [class.snack-card--picked]="item.qty > 0"
+                      [class.snack-card--bumped]="bumpedKey() === item.key"
+                    >
+                      <div class="snack-card-left">
+                        <div class="snack-thumb-wrap">
+                          @if (item.img) {
+                            <img [src]="item.img" [alt]="item.name" class="snack-thumb" loading="lazy" />
+                          } @else {
+                            <div class="snack-thumb-fallback">
+                              <span class="material-symbols-outlined">{{ getCategoryIcon(item.category) }}</span>
+                            </div>
+                          }
+                          @if (item.kind === 'combo') {
+                            <span class="combo-mini-tag">COMBO</span>
+                          }
+                        </div>
+
+                        <div class="snack-info">
+                          <div class="snack-name-row">
+                            <h2 class="snack-name">{{ item.name }}</h2>
+                          </div>
+                          <p class="snack-desc">{{ item.desc }}</p>
+                          <div class="snack-price-row tabular-nums">
+                            <span class="snack-price">{{ formatCurrency(item.price) }}đ</span>
+                            @if (item.originalPrice && item.originalPrice > item.price) {
+                              <span class="snack-orig-price">{{ formatCurrency(item.originalPrice) }}đ</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="qty-stepper" role="group" [attr.aria-label]="'Số lượng ' + item.name">
+                        <button
+                          type="button"
+                          class="qty-btn"
+                          [disabled]="item.qty <= 0"
+                          [attr.aria-label]="'Giảm ' + item.name"
+                          (click)="decrementItem(item)"
+                        >
+                          <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+                        </button>
+                        <span class="qty-value tabular-nums" [class.qty-value--active]="item.qty > 0">
+                          {{ item.qty }}
+                        </span>
+                        <button
+                          type="button"
+                          class="qty-btn qty-btn--plus"
+                          [attr.aria-label]="'Tăng ' + item.name"
+                          (click)="incrementItem(item)"
+                        >
+                          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- Right Column: Sticky Ticket & Order Summary Card -->
+          <aside id="order-summary-card" aria-label="Tóm tắt đơn hàng và tổng tiền" class="summary-aside anim-summary">
+            <div class="summary-card">
+              <div class="summary-beam" aria-hidden="true"></div>
+
+              <!-- Movie & Seat Header -->
+              <div class="summary-movie-head">
+                <div class="summary-poster-wrap">
+                  @if (posterUrl(); as poster) {
+                    <img [src]="poster" [alt]="'Poster ' + s.tenPhim" class="summary-poster" />
+                  } @else {
+                    <div class="summary-poster-fallback">
+                      <span class="material-symbols-outlined">movie</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="summary-movie-meta">
+                  <h2 class="summary-movie-title">{{ s.tenPhim.toUpperCase() }}</h2>
+                  <p class="summary-meta-line">{{ formatDateFullVN(s.thoiGianBatDau) }}</p>
+                  <p class="summary-meta-line">
+                    {{ formatTimeHHMM(s.thoiGianBatDau) }} • {{ inferRoomFormat(s.tenPhong) }} ({{ s.tenPhong }})
+                  </p>
+                  <span class="summary-seats-chip" [class.summary-seats-chip--warn]="selectedSeats().length === 0">
+                    {{ selectedSeatsInlineLabel() }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Itemized Breakdown -->
+              <div class="summary-breakdown">
+                @if (ticketGroups().length > 0) {
+                  @for (grp of ticketGroups(); track grp.label) {
+                    <div class="breakdown-row">
+                      <span class="breakdown-label">
+                        {{ grp.count }} × {{ grp.label }} ({{ grp.seatNames }})
+                      </span>
+                      <span class="breakdown-val tabular-nums">{{ formatCurrency(grp.subtotal) }}đ</span>
+                    </div>
+                  }
+                } @else {
+                  <div class="breakdown-empty-seat">
+                    <span>Bạn chưa chọn ghế cho suất chiếu này.</span>
+                    <button type="button" class="inline-pick-btn" (click)="goBackToSeatSelection()">
+                      Chọn ghế ngay
+                    </button>
+                  </div>
+                }
+
+                @if (pickedConcessions().length > 0) {
+                  <div class="breakdown-sub-divider" aria-hidden="true"></div>
+                  @for (snack of pickedConcessions(); track snack.key) {
+                    <div class="breakdown-row breakdown-row--snack">
+                      <div class="breakdown-snack-left">
+                        <span class="breakdown-label">{{ snack.qty }} × {{ snack.name }}</span>
+                        <button
+                          type="button"
+                          class="breakdown-remove-btn"
+                          [attr.aria-label]="'Xóa ' + snack.name"
+                          title="Xóa món này"
+                          (click)="removeItem(snack)"
+                        >
+                          <span class="material-symbols-outlined">close</span>
+                        </button>
+                      </div>
+                      <span class="breakdown-val tabular-nums">
+                        {{ formatCurrency(snack.qty * snack.price) }}đ
+                      </span>
+                    </div>
+                  }
+                }
+              </div>
+
+              <!-- Total Row -->
+              <div class="summary-total-section">
+                @if (concessionSubtotal() > 0) {
+                  <div class="sub-totals-mini tabular-nums">
+                    <span>Tiền vé: {{ formatCurrency(ticketSubtotal()) }}đ</span>
+                    <span>•</span>
+                    <span>Bắp nước: {{ formatCurrency(concessionSubtotal()) }}đ</span>
+                  </div>
+                }
+
+                <div class="summary-total-row">
+                  <span class="summary-total-label">Tổng cộng</span>
+                  @for (pKey of [totalPulseKey()]; track pKey) {
+                    <span class="summary-total-value tabular-nums">{{ formatCurrency(grandTotal()) }}đ</span>
+                  }
+                </div>
+              </div>
+
+              <!-- Confirm Booking CTA -->
+              <div class="summary-cta-block">
+                <button
+                  type="button"
+                  class="btn-confirm-booking"
+                  [disabled]="selectedSeats().length === 0 || holdSecondsLeft() === 0"
+                  (click)="openConfirmModal()"
+                >
+                  <span>XÁC NHẬN ĐẶT VÉ</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+                <p class="summary-footnote">
+                  Xuất trình mã đặt vé tại quầy để nhận bắp nước &amp; vào rạp.
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    }
+  </main>
+
+  <!-- Shared Footer -->
+  <footer class="checkout-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Hệ thống rạp chiếu phim Aura Cinema Việt Nam
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- Cinema Checkout & Booking Confirmation Modal (Option B: Guest Info + Payment Methods -> E-Ticket) -->
+@if (showConfirmModal() && showtime(); as s) {
+  <div
+    class="cinema-backdrop"
+    [class.is-closing]="isConfirmClosing()"
+    (click)="closeConfirmModal()"
+  >
+    <div
+      class="cinema-dialog"
+      [class.cinema-dialog--checkout]="modalStep() === 'checkout'"
+      [class.is-closing]="isConfirmClosing()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-booking-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="cinema-projector-beam" aria-hidden="true"></div>
+
+      <div class="confirm-modal-top">
+        <div class="modal-top-badges">
+          <span class="confirm-brand-pill">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span>{{ modalStep() === 'checkout' ? 'AURA CINEMA CHECKOUT' : 'AURA CINEMA E-TICKET' }}</span>
+          </span>
+
+          @if (modalStep() === 'checkout') {
+            <span class="modal-hold-mini tabular-nums" [class.modal-hold-mini--low]="isCountdownLow()">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>{{ formattedCountdown() }}</span>
+            </span>
+          }
+        </div>
+
+        <button type="button" class="confirm-close-x" aria-label="Đóng" (click)="closeConfirmModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      @if (modalStep() === 'checkout') {
+        <!-- STAGE 1: Customer Info (if guest) + Payment Method Selection -->
+        <form class="checkout-modal-form" (ngSubmit)="submitCheckoutPayment()" novalidate>
+          <div class="checkout-modal-scroll">
+            <div class="checkout-modal-intro">
+              <h3 id="confirm-booking-title" class="confirm-heading confirm-heading--left">
+                Thông tin nhận vé &amp; Thanh toán
+              </h3>
+              <p class="confirm-subtext confirm-subtext--left">
+                Nhập thông tin để nhận mã đặt vé điện tử và chọn phương thức thanh toán phù hợp.
+              </p>
+            </div>
+
+            <!-- Section 1: Customer Info (Guest Checkout) -->
+            <div class="modal-section-block">
+              <div class="modal-section-head">
+                <span class="section-step-num">01</span>
+                <span class="section-step-title">Thông tin người nhận vé</span>
+                @if (!isCustomerLoggedIn()) {
+                  <span class="guest-tag">Đặt nhanh không cần đăng nhập</span>
+                }
+              </div>
+
+              @if (isCustomerLoggedIn()) {
+                <div class="logged-user-card">
+                  <span class="material-symbols-outlined icon-filled" aria-hidden="true">verified_user</span>
+                  <div class="logged-user-info">
+                    <strong>{{ customerName() }}</strong>
+                    <span>{{ customerPhone() || 'Chưa có SĐT' }} • {{ customerEmail() }}</span>
+                  </div>
+                </div>
+              } @else {
+                <div class="guest-fields-grid">
+                  <label class="guest-field guest-field--full" [class.guest-field--error]="!!formErrors().name">
+                    <span class="field-label">Họ và tên <span class="req">*</span></span>
+                    <div class="field-input-wrap">
+                      <span class="material-symbols-outlined field-icon" aria-hidden="true">person</span>
+                      <input
+                        type="text"
+                        name="customerName"
+                        placeholder="Ví dụ: Nguyễn Văn A"
+                        autocomplete="name"
+                        [ngModel]="customerName()"
+                        (ngModelChange)="onCustomerFieldChange('name', $event)"
+                      />
+                    </div>
+                    @if (formErrors().name) {
+                      <span class="field-err-msg">{{ formErrors().name }}</span>
+                    }
+                  </label>
+
+                  <label class="guest-field" [class.guest-field--error]="!!formErrors().phone">
+                    <span class="field-label">Số điện thoại <span class="req">*</span></span>
+                    <div class="field-input-wrap">
+                      <span class="material-symbols-outlined field-icon" aria-hidden="true">call</span>
+                      <input
+                        type="tel"
+                        name="customerPhone"
+                        placeholder="0901 234 567"
+                        autocomplete="tel"
+                        [ngModel]="customerPhone()"
+                        (ngModelChange)="onCustomerFieldChange('phone', $event)"
+                      />
+                    </div>
+                    @if (formErrors().phone) {
+                      <span class="field-err-msg">{{ formErrors().phone }}</span>
+                    }
+                  </label>
+
+                  <label class="guest-field" [class.guest-field--error]="!!formErrors().email">
+                    <span class="field-label">Email nhận vé <span class="req">*</span></span>
+                    <div class="field-input-wrap">
+                      <span class="material-symbols-outlined field-icon" aria-hidden="true">mail</span>
+                      <input
+                        type="email"
+                        name="customerEmail"
+                        placeholder="email@example.com"
+                        autocomplete="email"
+                        [ngModel]="customerEmail()"
+                        (ngModelChange)="onCustomerFieldChange('email', $event)"
+                      />
+                    </div>
+                    @if (formErrors().email) {
+                      <span class="field-err-msg">{{ formErrors().email }}</span>
+                    }
+                  </label>
+                </div>
+              }
+            </div>
+
+            <!-- Section 2: Payment Methods (MoMo, ZaloPay, ATM nội địa, Thẻ quốc tế) -->
+            <div class="modal-section-block">
+              <div class="modal-section-head">
+                <span class="section-step-num">02</span>
+                <span class="section-step-title">Phương thức thanh toán</span>
+              </div>
+
+              <div class="payment-methods-grid" role="radiogroup" aria-label="Chọn phương thức thanh toán">
+                @for (pm of paymentMethods; track pm.code) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="payment-card"
+                    [attr.aria-checked]="selectedPaymentMethod() === pm.code"
+                    [class.payment-card--active]="selectedPaymentMethod() === pm.code"
+                    (click)="selectPaymentMethod(pm.code)"
+                  >
+                    <span class="pm-emblem" [ngClass]="'pm-emblem--' + pm.accent" aria-hidden="true">
+                      @if (pm.badgeText) {
+                        <span class="pm-badge-text">{{ pm.badgeText }}</span>
+                      } @else {
+                        <span class="material-symbols-outlined">{{ pm.icon }}</span>
+                      }
+                    </span>
+
+                    <div class="pm-info">
+                      <strong>{{ pm.name }}</strong>
+                      <span>{{ pm.desc }}</span>
+                    </div>
+
+                    <span class="pm-radio-dot" aria-hidden="true">
+                      @if (selectedPaymentMethod() === pm.code) {
+                        <span class="material-symbols-outlined icon-filled">check_circle</span>
+                      }
+                    </span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Compact Order Recap Bar -->
+            <div class="checkout-recap-bar tabular-nums">
+              <div class="recap-left">
+                <strong>{{ s.tenPhim }}</strong>
+                <span>
+                  {{ selectedSeats().length }} vé ({{ selectedSeatsInlineLabel() }})
+                  @if (concessionCount() > 0) {
+                    • {{ concessionCount() }} bắp nước
+                  }
+                </span>
+              </div>
+              <div class="recap-right">
+                <span class="recap-label">Tổng thanh toán</span>
+                <strong class="recap-amount">{{ formatCurrency(grandTotal()) }}đ</strong>
+              </div>
+            </div>
+          </div>
+
+          <footer class="checkout-modal-footer">
+            <button
+              type="button"
+              class="confirm-btn-secondary"
+              [disabled]="isProcessingPayment()"
+              (click)="closeConfirmModal()"
+            >
+              Quay lại
+            </button>
+            <button
+              type="submit"
+              class="confirm-btn-primary tabular-nums"
+              [disabled]="isProcessingPayment() || holdSecondsLeft() === 0"
+            >
+              @if (isProcessingPayment()) {
+                <span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span>
+                <span>Đang xử lý thanh toán...</span>
+              } @else {
+                <span>Thanh toán {{ formatCurrency(grandTotal()) }}đ</span>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              }
+            </button>
+          </footer>
+        </form>
+      } @else {
+        <!-- STAGE 2: Booking Confirmed E-Ticket -->
+        <div class="confirm-modal-body anim-stage-swap">
+          <div class="confirm-check-badge">
+            <span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>
+          </div>
+
+          <h3 id="confirm-booking-title" class="confirm-heading">Đặt vé thành công!</h3>
+          <p class="confirm-subtext">
+            Mã đặt vé của bạn là <strong class="confirm-code tabular-nums">{{ bookingCode() }}</strong>.
+            Thông tin vé điện tử đã được gửi tới <strong>{{ customerEmail() }}</strong>.
+          </p>
+
+          <div class="confirm-ticket-stub">
+            <div class="stub-row">
+              <span class="stub-k">Người nhận</span>
+              <strong class="stub-v">{{ customerName() }} • {{ customerPhone() }}</strong>
+            </div>
+            <div class="stub-row">
+              <span class="stub-k">Thanh toán</span>
+              <span class="stub-v stub-v--highlight">{{ selectedPaymentOption().name }}</span>
+            </div>
+            <div class="stub-divider" aria-hidden="true"></div>
+            <div class="stub-row">
+              <span class="stub-k">Phim</span>
+              <strong class="stub-v">{{ s.tenPhim }}</strong>
+            </div>
+            <div class="stub-row">
+              <span class="stub-k">Suất chiếu</span>
+              <span class="stub-v tabular-nums">
+                {{ formatTimeHHMM(s.thoiGianBatDau) }} • {{ formatDateFullVN(s.thoiGianBatDau) }}
+              </span>
+            </div>
+            <div class="stub-row">
+              <span class="stub-k">Phòng &amp; Ghế</span>
+              <span class="stub-v">{{ s.tenPhong }} • {{ selectedSeatsInlineLabel() }}</span>
+            </div>
+            @if (pickedConcessions().length > 0) {
+              <div class="stub-row">
+                <span class="stub-k">Bắp nước</span>
+                <span class="stub-v">
+                  @for (item of pickedConcessions(); track item.key; let last = $last) {
+                    {{ item.qty }}× {{ item.name }}{{ last ? '' : ', ' }}
+                  }
+                </span>
+              </div>
+            }
+          </div>
+
+          <div class="confirm-total-box tabular-nums">
+            <span>Tổng đã thanh toán</span>
+            <strong>{{ formatCurrency(grandTotal()) }}đ</strong>
+          </div>
+
+          <div class="confirm-modal-actions">
+            <button type="button" class="confirm-btn-secondary" (click)="closeConfirmModal()">
+              Xem lại đơn
+            </button>
+            <button type="button" class="confirm-btn-primary" (click)="finishBookingAndGoHome()">
+              <span>Hoàn tất</span>
+              <span class="material-symbols-outlined" aria-hidden="true">home</span>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="checkout-toast" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">fastfood</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

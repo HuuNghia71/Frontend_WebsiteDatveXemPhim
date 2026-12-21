@@ -127,6 +127,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'dat-ve/:phimId/chon-ghe/:suatChieuId/bap-nuoc',
+    loadComponent: () =>
+      import('./features/client/bap-nuoc-thanh-toan/client-bap-nuoc-thanh-toan').then(
+        (m) => m.ClientBapNuocThanhToan
+      ),
+  },
+  {
     path: 'chon-ghe/:suatChieuId',
     component: ClientChonGhe,
   },
@@ -135,6 +142,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/client/xem-truoc-ghe/client-xem-truoc-ghe').then(
         (m) => m.ClientXemTruocGhe
+      ),
+  },
+  {
+    path: 'chon-ghe/:suatChieuId/bap-nuoc',
+    loadComponent: () =>
+      import('./features/client/bap-nuoc-thanh-toan/client-bap-nuoc-thanh-toan').then(
+        (m) => m.ClientBapNuocThanhToan
       ),
   },
   {

@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Phim, PhimSuatChieuTheoNgay } from '../../../core/models/phim.model';
 import { TheLoai } from '../../../core/models/the-loai.model';
+import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { TheLoaiService } from '../../../core/services/the-loai.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
@@ -36,6 +37,7 @@ const FALLBACK_BACKDROP =
 export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly theLoaiService = inject(TheLoaiService);
+  private readonly bookingCache = inject(BookingFlowCacheService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly router = inject(Router);
   private readonly hostEl = inject(ElementRef<HTMLElement>);
@@ -88,6 +90,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
 
   // Spotlight & numbered strip pagination (8 cards per strip page)
   readonly spotlightIndex = signal(0);
+  readonly prevSpotlightMovie = signal<Phim | null>(null);
   readonly stripPage = signal(0);
   readonly stripPageSize = 8;
 
@@ -300,6 +303,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
         this.isLoading.set(false);
         if (moviesPaged) {
           this.allMovies.set(moviesPaged.items);
+          this.bookingCache.setMovies(moviesPaged.items);
         } else {
           this.errorMessage.set('Không thể tải danh sách phim từ máy chủ.');
         }
@@ -315,6 +319,10 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   // ==================== SPOTLIGHT CONTROLS ====================
 
   selectSpotlight(globalIndex: number): void {
+    const current = this.spotlightMovie();
+    if (current && globalIndex !== this.spotlightIndex()) {
+      this.prevSpotlightMovie.set(current);
+    }
     this.isManualSpotlightSwitch.set(true);
     this.isFastReveal.set(false);
     this.spotlightIndex.set(globalIndex);
@@ -343,6 +351,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   prevStripPage(): void {
     const totalPages = this.totalStripPages();
     if (totalPages <= 1) return;
+    const current = this.spotlightMovie();
+    if (current) this.prevSpotlightMovie.set(current);
     this.isManualSpotlightSwitch.set(true);
     this.isFilterRefresh.set(false);
     this.isStripPaging.set(true);
@@ -354,6 +364,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   nextStripPage(): void {
     const totalPages = this.totalStripPages();
     if (totalPages <= 1) return;
+    const current = this.spotlightMovie();
+    if (current) this.prevSpotlightMovie.set(current);
     this.isManualSpotlightSwitch.set(true);
     this.isFilterRefresh.set(false);
     this.isStripPaging.set(true);
@@ -365,6 +377,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   // ==================== FILTER CONTROLS ====================
 
   private triggerFilterRefresh(): void {
+    const current = this.spotlightMovie();
+    if (current) this.prevSpotlightMovie.set(current);
     this.isFastReveal.set(false);
     this.isStripPaging.set(false);
     this.isManualSpotlightSwitch.set(true);
@@ -476,6 +490,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     if (event) {
       event.stopPropagation();
     }
+    this.bookingCache.setMovie(movie);
     this.detailMovie.set(null);
     this.isDetailClosing.set(false);
     this.trailerMovie.set(null);
@@ -485,6 +500,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onBookShowtime(payload: { movie: Phim; suatChieuId: number }): void {
+    this.bookingCache.setMovie(payload.movie);
     this.detailMovie.set(null);
     this.isDetailClosing.set(false);
     void this.router.navigate(['/dat-ve', payload.movie.phimId], {

@@ -59,14 +59,6 @@
               </span>
             </div>
 
-            <span
-              class="hold-timer-pill tabular-nums"
-              [class.hold-timer-pill--urgent]="isCountdownUrgent()"
-            >
-              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-              <span>Giữ ghế: {{ formattedCountdown() }}</span>
-            </span>
-
             <button
               type="button"
               class="btn-preview-view"
@@ -280,10 +272,6 @@
             <span>Ghế đã chọn ({{ selectedSeats().length }})</span>
             <strong class="tabular-nums">{{ selectedSeatsSummary() }}</strong>
           </div>
-          <div class="confirm-row">
-            <span>Thời gian giữ ghế còn lại</span>
-            <strong class="confirm-warn tabular-nums">{{ formattedCountdown() }}</strong>
-          </div>
           <div class="confirm-row confirm-row--total">
             <span>Tổng tiền vé tạm tính</span>
             <strong class="confirm-total tabular-nums">{{ formatCurrency(totalTicketAmount()) }}đ</strong>
@@ -291,7 +279,7 @@
         </div>
 
         <p class="confirm-hint">
-          Vui lòng hoàn tất bước chọn bắp nước &amp; thanh toán trước khi hết thời gian giữ ghế.
+          Ghế sẽ được giữ trong 5 phút ngay khi bạn tiếp tục sang bước chọn bắp nước &amp; thanh toán.
         </p>
       </div>
 

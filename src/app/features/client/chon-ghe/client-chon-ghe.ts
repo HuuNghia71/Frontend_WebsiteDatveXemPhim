@@ -15,6 +15,7 @@ import {
   SuatChieuSeatItem,
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
+import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
@@ -25,7 +26,6 @@ interface AuditoriumRowVM {
   isCoupleRow: boolean;
 }
 
-const INITIAL_HOLD_SECONDS = 10 * 60; // 10:00 hold countdown
 const MAX_SELECTABLE_SEATS = 8;
 
 @Component({
@@ -40,6 +40,7 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly suatChieuService = inject(SuatChieuService);
   private readonly phongChieuService = inject(PhongChieuService);
+  private readonly bookingCache = inject(BookingFlowCacheService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -54,10 +55,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   // Selection state
   readonly selectedSeatIds = signal<number[]>([]);
   readonly summaryPulseKey = signal(0);
-
-  // Live hold countdown (10:00)
-  readonly holdSecondsLeft = signal(INITIAL_HOLD_SECONDS);
-  private countdownTimer: ReturnType<typeof setInterval> | null = null;
 
   // Payment confirmation preview modal
   readonly showConfirmModal = signal(false);
@@ -144,15 +141,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
     this.selectedSeats().reduce((sum, s) => sum + s.giaVe, 0)
   );
 
-  readonly formattedCountdown = computed<string>(() => {
-    const total = Math.max(0, this.holdSecondsLeft());
-    const mins = Math.floor(total / 60);
-    const secs = total % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  });
-
-  readonly isCountdownUrgent = computed(() => this.holdSecondsLeft() <= 90);
-
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     if (this.showConfirmModal()) {
@@ -235,6 +223,9 @@ export class ClientChonGhe implements OnInit, OnDestroy {
           }
 
           this.seatMapData.set(data);
+          this.bookingCache.setSeatMap(data.suatChieu.suatChieuId, data);
+          // Silently preload Three.js 3D view + movie trailer in background so "Xem trước" opens & plays instantly!
+          this.bookingCache.prewarm3DView(data.suatChieu.phimId);
 
           // Restore seats synced back from 3D Preview page (?seats=1,2,3)
           const rawSeats = this.route.snapshot.queryParamMap.get('seats') ?? '';
@@ -252,8 +243,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
             this.selectedSeatIds.set(restored);
           }
 
-          this.startCountdown();
-
           requestAnimationFrame(() => {
             this.stageReady.set(true);
           });
@@ -266,7 +255,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopCountdown();
     if (this.confirmCloseTimer) clearTimeout(this.confirmCloseTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }
@@ -364,39 +352,30 @@ export class ClientChonGhe implements OnInit, OnDestroy {
 
   proceedToPayment(): void {
     const s = this.showtime();
-    const total = this.formatCurrency(this.totalTicketAmount());
-    this.closeConfirmModal();
-    if (s) {
-      this.showToast(
-        `Đã xác nhận giữ ${this.selectedSeats().length} ghế (${this.selectedSeats().map((x) => x.tenGhe).join(', ')}) • ${total}đ. Sẵn sàng chuyển sang bước Thanh toán!`
-      );
+    const seatIds = this.selectedSeatIds();
+    if (!s || seatIds.length === 0) {
+      this.closeConfirmModal();
+      return;
     }
-  }
 
-  // ==================== TIMER & HELPERS ====================
+    this.showConfirmModal.set(false);
+    this.isConfirmClosing.set(false);
+    if (this.confirmCloseTimer) {
+      clearTimeout(this.confirmCloseTimer);
+      this.confirmCloseTimer = null;
+    }
 
-  private startCountdown(): void {
-    this.stopCountdown();
-    this.holdSecondsLeft.set(INITIAL_HOLD_SECONDS);
-    this.countdownTimer = setInterval(() => {
-      const next = this.holdSecondsLeft() - 1;
-      if (next <= 0) {
-        this.holdSecondsLeft.set(0);
-        this.stopCountdown();
-        this.selectedSeatIds.set([]);
-        this.showToast('Hết thời gian giữ ghế. Vui lòng chọn lại ghế ngồi của bạn.');
-      } else {
-        this.holdSecondsLeft.set(next);
+    void this.router.navigate(
+      ['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId, 'bap-nuoc'],
+      {
+        queryParams: {
+          seats: seatIds.join(','),
+        },
       }
-    }, 1000);
+    );
   }
 
-  private stopCountdown(): void {
-    if (this.countdownTimer) {
-      clearInterval(this.countdownTimer);
-      this.countdownTimer = null;
-    }
-  }
+  // ==================== HELPERS ====================
 
   getSeatKind(tenLoaiGhe: string): 'standard' | 'vip' | 'couple' {
     const lower = (tenLoaiGhe || '').toLowerCase();

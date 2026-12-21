@@ -24,6 +24,7 @@
       <section
         class="auditorium-viewport"
         [class.is-ready]="stageReady()"
+        [class.is-hud-hidden]="isHudHidden()"
         aria-label="Mô phỏng góc nhìn 3D Three.js từ vị trí ghế ngồi"
         (mousemove)="onViewportMouseMove($event)"
         (mouseleave)="onViewportMouseLeave()"
@@ -44,10 +45,40 @@
               <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
             </button>
 
-            <div class="hud-view-badge">
+            <div class="hud-view-badge" [class.hud-view-badge--overview]="isOverviewMode()">
               <span class="hud-dot" aria-hidden="true"></span>
-              <span>Góc nhìn 3D từ {{ seat.tenGhe }}</span>
+              <span>
+                {{ isOverviewMode() ? 'Toàn cảnh phòng chiếu 3D' : ('Góc nhìn 3D từ ' + seat.tenGhe) }}
+              </span>
             </div>
+
+            <!-- Panorama Overview Toggle Button -->
+            <button
+              type="button"
+              class="hud-overview-btn"
+              [class.hud-overview-btn--active]="isOverviewMode()"
+              [title]="isOverviewMode() ? ('Quay về góc nhìn tại ghế ' + seat.tenGhe) : 'Bay camera lên cao xem toàn cảnh phòng chiếu 3D'"
+              (click)="toggleOverviewMode()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ isOverviewMode() ? 'event_seat' : 'panorama' }}
+              </span>
+              <span>{{ isOverviewMode() ? ('Về ghế ' + seat.tenGhe) : 'Xem toàn cảnh' }}</span>
+            </button>
+
+            <!-- Hide / Show Extra HUD Panels Button -->
+            <button
+              type="button"
+              class="hud-toggle-ui-btn"
+              [class.hud-toggle-ui-btn--active]="isHudHidden()"
+              [title]="isHudHidden() ? 'Hiện lại bảng thông số, thanh công cụ và hàng ghế nhanh (ESC)' : 'Ẩn bớt khung thông số, góc phải trên và hàng ghế nhanh'"
+              (click)="toggleHudVisibility()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ isHudHidden() ? 'visibility' : 'visibility_off' }}
+              </span>
+              <span>{{ isHudHidden() ? 'Hiện giao diện' : 'Ẩn giao diện' }}</span>
+            </button>
 
             <!-- Quick Seat Switcher Pills -->
             <div class="preset-pill-bar" role="group" aria-label="Chuyển nhanh vị trí ghế">
@@ -55,8 +86,8 @@
                 <button
                   type="button"
                   class="preset-btn tabular-nums"
-                  [class.preset-btn--active]="p.gheId === seat.gheId"
-                  [class.preset-btn--picked]="isSeatInSelection(p.gheId) && p.gheId !== seat.gheId"
+                  [class.preset-btn--active]="!isOverviewMode() && p.gheId === seat.gheId"
+                  [class.preset-btn--picked]="isSeatInSelection(p.gheId) && (isOverviewMode() || p.gheId !== seat.gheId)"
                   (click)="selectViewSeat(p)"
                 >
                   {{ p.tenGhe }}
@@ -116,7 +147,9 @@
             <div class="telemetry-head">
               <div class="telemetry-titles">
                 <div class="eyebrow-row">
-                  <span class="telemetry-eyebrow">GÓC NHÌN 3D THỰC TẾ</span>
+                  <span class="telemetry-eyebrow">
+                    {{ isOverviewMode() ? 'TOÀN CẢNH 3D • ĐANG ĐÁNH DẤU GHẾ' : 'GÓC NHÌN 3D THỰC TẾ' }}
+                  </span>
                   <span class="quality-pill tabular-nums">
                     {{ telemetry().qualityScore }}% • {{ telemetry().qualityLabel }}
                   </span>

@@ -13,13 +13,23 @@
     [class.is-revealed]="heroVisible()"
     aria-label="Giới thiệu Aura Cinema"
   >
+    @if (prevHeroSlide(); as prev) {
+      <img
+        [src]="prev.banner"
+        alt=""
+        aria-hidden="true"
+        class="hero-bg-img hero-bg-img--prev"
+        [class.hero-bg-img--poster-fallback]="prev.isPosterFallback"
+      />
+    }
     @for (slide of [currentSlide()]; track slide.id + '-' + heroPlayKey()) {
       <img
         [src]="slide.banner"
         [alt]="'Phim nổi bật ' + slide.title + ' tại Aura Cinema'"
-        class="hero-bg-img"
+        class="hero-bg-img hero-bg-img--current"
         [class.hero-bg-img--poster-fallback]="slide.isPosterFallback"
       />
+      <div class="hero-bg-sheen" aria-hidden="true"></div>
     }
     <div class="hero-gradient" aria-hidden="true"></div>
 

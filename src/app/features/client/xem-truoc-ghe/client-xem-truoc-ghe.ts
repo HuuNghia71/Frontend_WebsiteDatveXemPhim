@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -17,6 +18,7 @@ import {
   SuatChieuSeatItem,
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
+import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
@@ -56,6 +58,7 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly suatChieuService = inject(SuatChieuService);
   private readonly phongChieuService = inject(PhongChieuService);
+  private readonly bookingCache = inject(BookingFlowCacheService);
 
   @ViewChild('webglHost')
   set webglHostRef(el: ElementRef<HTMLElement> | undefined) {
@@ -84,9 +87,18 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
   readonly selectedSeatIds = signal<number[]>([]);
   readonly telemetry = signal<OpticalTelemetry3D>(DEFAULT_TELEMETRY);
 
-  // 3D Cinema Screen mode: 'backdrop' (Ảnh nền) | 'trailer' (Phát trailer trực tiếp trên màn chiếu 3D)
-  readonly screenMode = signal<'backdrop' | 'trailer'>('backdrop');
+  // 3D Cinema Screen mode: defaults to 'trailer' with sound ON by default
+  readonly screenMode = signal<'backdrop' | 'trailer'>('trailer');
   readonly isTrailerSoundOn = signal(true);
+  readonly isOverviewMode = signal(false);
+  readonly isHudHidden = signal(false);
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isHudHidden()) {
+      this.isHudHidden.set(false);
+    }
+  }
 
   // Toast
   readonly toastMessage = signal('');
@@ -208,6 +220,26 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
 
           const requestedSeatId = Number(this.route.snapshot.queryParamMap.get('seatId')) || null;
 
+          // Instant zero-lag path: reuse seatMap & movie preloaded from Step 2 (ClientChonGhe)
+          const cachedSeatMap = this.bookingCache.getSeatMap(suatChieuId);
+          if (cachedSeatMap) {
+            const cachedMovie = this.bookingCache.getMovie(cachedSeatMap.suatChieu.phimId);
+            if (cachedMovie) {
+              return of({
+                seatMap: cachedSeatMap,
+                movie: cachedMovie,
+                requestedSeatId,
+              });
+            }
+            return forkJoin({
+              seatMap: of(cachedSeatMap),
+              movie: this.phimService
+                .getById(cachedSeatMap.suatChieu.phimId)
+                .pipe(catchError(() => of(null))),
+              requestedSeatId: of(requestedSeatId),
+            });
+          }
+
           return this.suatChieuService.getSeatMap(suatChieuId).pipe(
             catchError(() =>
               this.suatChieuService.getById(suatChieuId).pipe(
@@ -272,6 +304,13 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
 
           this.seatMapData.set(bundle.seatMap);
           this.movie.set(bundle.movie);
+          this.bookingCache.setSeatMap(bundle.seatMap.suatChieu.suatChieuId, bundle.seatMap);
+          if (bundle.movie) {
+            this.bookingCache.setMovie(bundle.movie);
+          }
+
+          // Automatically play trailer on the 3D screen if available; fall back to backdrop otherwise
+          this.screenMode.set(this.youtubeVideoId() ? 'trailer' : 'backdrop');
 
           const activeList = bundle.seatMap.ghes.filter((g) => g.trangThai);
           const pickedIds = this.selectedSeatIds();
@@ -335,7 +374,7 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
     }
 
     this.scene3d = engine;
-    this.syncScreenTrailerState();
+    this.syncScreenTrailerState(0);
   }
 
   private disposeThreeScene(): void {
@@ -367,10 +406,29 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
 
   selectViewSeat(seat: SuatChieuSeatItem): void {
     this.activeSeatId.set(seat.gheId);
+    this.isOverviewMode.set(false);
     if (this.scene3d) {
       // Smoothly flies the 3D WebGL camera to the newly selected seat!
       this.telemetry.set(this.scene3d.focusSeat(seat, false));
     }
+  }
+
+  toggleOverviewMode(): void {
+    if (!this.scene3d) return;
+    if (this.isOverviewMode()) {
+      this.isOverviewMode.set(false);
+      const seat = this.activeSeat();
+      if (seat) {
+        this.telemetry.set(this.scene3d.focusSeat(seat, false));
+      }
+    } else {
+      this.isOverviewMode.set(true);
+      this.scene3d.focusOverview();
+    }
+  }
+
+  toggleHudVisibility(): void {
+    this.isHudHidden.update((v) => !v);
   }
 
   togglePickActiveSeat(): void {
@@ -426,12 +484,12 @@ export class ClientXemTruocGhe implements OnInit, OnDestroy {
     this.syncScreenTrailerState();
   }
 
-  private syncScreenTrailerState(): void {
+  private syncScreenTrailerState(deferMountMs = 0): void {
     if (!this.scene3d) return;
     if (this.screenMode() === 'trailer' && this.youtubeVideoId()) {
-      this.scene3d.setScreenTrailer(this.youtubeVideoId(), !this.isTrailerSoundOn());
+      this.scene3d.setScreenTrailer(this.youtubeVideoId(), !this.isTrailerSoundOn(), deferMountMs);
     } else {
-      this.scene3d.setScreenTrailer(null, true);
+      this.scene3d.setScreenTrailer(null, true, 0);
     }
   }
 

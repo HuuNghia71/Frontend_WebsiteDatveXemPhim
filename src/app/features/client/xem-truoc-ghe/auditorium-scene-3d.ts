@@ -59,18 +59,37 @@ export class AuditoriumScene3D {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly resizeObserver: ResizeObserver;
 
-  // Dynamic seat meshes for highlight & hiding active viewer's own chair
+  // Instanced 3D seat meshes (reduces ~600-900 draw calls down to 5 draw calls!)
   private seatList: SuatChieuSeatItem[] = [];
-  private seatMeshByGheId = new Map<
+  private seatInstanceByGheId = new Map<
     number,
     {
-      group: THREE.Group;
-      headrestMat: THREE.MeshStandardMaterial;
-      baseHeadrestColor: number;
-      baseEmissive: number;
-      worldPos: THREE.Vector3;
+      index: number;
+      isCouple: boolean;
+      baseHeadColor: number;
+      x: number;
+      floorY: number;
+      z: number;
+      legMatrix: THREE.Matrix4;
+      lArmMatrix: THREE.Matrix4;
+      rArmMatrix: THREE.Matrix4;
+      cushionMatrix: THREE.Matrix4;
+      backMatrix: THREE.Matrix4;
+      headMatrix: THREE.Matrix4;
     }
   >();
+  private legsInstanced: THREE.InstancedMesh | null = null;
+  private armsInstanced: THREE.InstancedMesh | null = null;
+  private cushionsInstanced: THREE.InstancedMesh | null = null;
+  private backsInstanced: THREE.InstancedMesh | null = null;
+  private headsInstanced: THREE.InstancedMesh | null = null;
+  private highlightCapsGroup: THREE.Group | null = null;
+  private highlightCapGeo: THREE.BoxGeometry | null = null;
+  private highlightSelectedMat: THREE.MeshBasicMaterial | null = null;
+  private highlightOverviewMat: THREE.MeshBasicMaterial | null = null;
+  private hiddenSeatGheId: number | null = null;
+  private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+  private readonly tmpColor = new THREE.Color();
 
   private screenMesh: THREE.Mesh | null = null;
   private screenMaterial: THREE.MeshBasicMaterial | null = null;
@@ -78,14 +97,31 @@ export class AuditoriumScene3D {
   private screenTexture: THREE.Texture | null = null;
   private trailerCssObject: CSS3DObject | null = null;
   private trailerIframeEl: HTMLIFrameElement | null = null;
+  private currentTrailerVideoId: string | null = null;
+  private currentTrailerMuted = true;
+  private trailerMountTimer: ReturnType<typeof setTimeout> | null = null;
+  private trailerRevealTimer: ReturnType<typeof setTimeout> | null = null;
+  private isTrailerBooting = false;
+  private cssDirty = true;
+  private lastCssRenderTime = 0;
+  private readonly lastCssCamPos = new THREE.Vector3(NaN, NaN, NaN);
+  private readonly lastCssLookTarget = new THREE.Vector3(NaN, NaN, NaN);
+  private lastCssFov = -1;
   private activeSeatId: number | null = null;
   private selectedIds = new Set<number>();
+  private isOverview = false;
 
-  // Smooth camera flight & mouse-follow look state
+  // Smooth camera flight & mouse-follow look state (deltaTime-based, zero per-frame allocations)
   private currentCamPos = new THREE.Vector3(0, 3.6, 10.5);
   private targetCamPos = new THREE.Vector3(0, 3.6, 10.5);
   private currentLookTarget = new THREE.Vector3(0, 3.85, 0.18);
   private targetLookBase = new THREE.Vector3(0, 3.85, 0.18);
+  private readonly tmpToScreen = new THREE.Vector3();
+  private readonly tmpLookDir = new THREE.Vector3();
+  private readonly tmpFinalTarget = new THREE.Vector3();
+  private currentFov = 62;
+  private targetFov = 62;
+  private lastFrameTime = 0;
 
   private targetMouseX = 0; // -1..1
   private targetMouseY = 0; // -1..1
@@ -126,7 +162,7 @@ export class AuditoriumScene3D {
       powerPreference: 'high-performance',
     });
     this.renderer.setClearColor(0x000000, 0);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -182,9 +218,16 @@ export class AuditoriumScene3D {
   /**
    * Projects a live YouTube trailer directly onto the 3D cinema screen plane (in exact 3D perspective),
    * or switches back to the movie's backdrop image when videoId is null.
+   * Uses staggered mount + backdrop-until-ready + youtube-nocookie + throttled CSS3D updates
+   * so starting playback NEVER freezes the 3D scene.
    */
-  setScreenTrailer(youtubeVideoId: string | null, muted: boolean): void {
+  setScreenTrailer(youtubeVideoId: string | null, muted: boolean, deferMountMs = 0): void {
     if (!this.screenMesh || !this.screenMaterial || !this.screenCutoutMaterial) return;
+
+    if (this.trailerMountTimer) {
+      clearTimeout(this.trailerMountTimer);
+      this.trailerMountTimer = null;
+    }
 
     if (!youtubeVideoId) {
       this.clearTrailerCssObject();
@@ -192,17 +235,61 @@ export class AuditoriumScene3D {
       return;
     }
 
-    const embedUrl = `https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${youtubeVideoId}`;
-
-    if (this.trailerIframeEl && this.trailerCssObject) {
-      if (this.trailerIframeEl.src !== embedUrl) {
-        this.trailerIframeEl.src = embedUrl;
+    // Same video already mounted: toggle mute instantly via YouTube postMessage (zero reload!)
+    if (
+      this.trailerIframeEl &&
+      this.trailerCssObject &&
+      this.currentTrailerVideoId === youtubeVideoId
+    ) {
+      if (this.currentTrailerMuted !== muted) {
+        this.currentTrailerMuted = muted;
+        this.postYoutubeCommand(muted ? 'mute' : 'unMute');
+        if (!muted) {
+          this.postYoutubeCommand('playVideo');
+        }
       }
-      this.screenMesh.material = this.screenCutoutMaterial;
+      if (!this.isTrailerBooting) {
+        this.screenMesh.material = this.screenCutoutMaterial;
+      }
       return;
     }
 
-    const cssWidthPx = 1280;
+    // Defer initial iframe creation slightly so WebGL finishes compiling shaders & draws first smooth frames
+    if (deferMountMs > 0) {
+      this.screenMesh.material = this.screenMaterial;
+      this.trailerMountTimer = setTimeout(() => {
+        this.trailerMountTimer = null;
+        if (!this.disposed) {
+          this.setScreenTrailer(youtubeVideoId, muted, 0);
+        }
+      }, deferMountMs);
+      return;
+    }
+
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${youtubeVideoId}?autoplay=1&mute=${muted ? 1 : 0}&enablejsapi=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&loop=1&playlist=${youtubeVideoId}`;
+
+    if (this.trailerRevealTimer) {
+      clearTimeout(this.trailerRevealTimer);
+      this.trailerRevealTimer = null;
+    }
+
+    // Switch screen to transparent cutout immediately so trailer shows right away (no poster wait)
+    this.isTrailerBooting = false;
+    this.screenMesh.material = this.screenCutoutMaterial;
+
+    if (this.trailerIframeEl && this.trailerCssObject) {
+      this.currentTrailerVideoId = youtubeVideoId;
+      this.currentTrailerMuted = muted;
+      this.trailerIframeEl.onload = () => {
+        this.cssDirty = true;
+      };
+      this.trailerIframeEl.src = embedUrl;
+      this.cssDirty = true;
+      return;
+    }
+
+    // 854px surface cuts GPU compositor raster memory by ~55% vs 1280px while staying sharp on the 3D screen
+    const cssWidthPx = 854;
     const cssHeightPx = Math.round((cssWidthPx * this.screenHeight) / Math.max(1, this.screenWidth));
 
     const wrapper = document.createElement('div');
@@ -211,16 +298,22 @@ export class AuditoriumScene3D {
     wrapper.style.backgroundColor = '#05070a';
     wrapper.style.overflow = 'hidden';
     wrapper.style.pointerEvents = 'none';
+    wrapper.style.contain = 'strict';
+    wrapper.style.willChange = 'transform';
 
     const iframe = document.createElement('iframe');
-    iframe.src = embedUrl;
     iframe.style.width = '100%';
     iframe.style.height = '100%';
     iframe.style.border = '0';
     iframe.style.pointerEvents = 'none';
+    iframe.loading = 'eager';
     iframe.allow =
       'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
     iframe.allowFullscreen = true;
+    iframe.onload = () => {
+      this.cssDirty = true;
+    };
+    iframe.src = embedUrl;
 
     wrapper.appendChild(iframe);
 
@@ -235,21 +328,48 @@ export class AuditoriumScene3D {
     this.cssScene.add(cssObj);
     this.trailerCssObject = cssObj;
     this.trailerIframeEl = iframe;
-    this.screenMesh.material = this.screenCutoutMaterial;
+    this.currentTrailerVideoId = youtubeVideoId;
+    this.currentTrailerMuted = muted;
+    this.cssDirty = true;
+    this.cssRenderer.render(this.cssScene, this.camera);
+  }
+
+  private postYoutubeCommand(func: 'mute' | 'unMute' | 'playVideo'): void {
+    try {
+      this.trailerIframeEl?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args: [] }),
+        '*'
+      );
+    } catch {
+      // ignore cross-origin postMessage errors if iframe not ready yet
+    }
   }
 
   private clearTrailerCssObject(): void {
+    if (this.trailerMountTimer) {
+      clearTimeout(this.trailerMountTimer);
+      this.trailerMountTimer = null;
+    }
+    if (this.trailerRevealTimer) {
+      clearTimeout(this.trailerRevealTimer);
+      this.trailerRevealTimer = null;
+    }
+    this.isTrailerBooting = false;
     if (this.trailerCssObject) {
       this.cssScene.remove(this.trailerCssObject);
       if (this.trailerIframeEl) {
+        this.trailerIframeEl.onload = null;
         this.trailerIframeEl.src = 'about:blank';
       }
       this.trailerCssObject = null;
       this.trailerIframeEl = null;
+      this.currentTrailerVideoId = null;
     }
   }
 
   focusSeat(seat: SuatChieuSeatItem, instant = false): OpticalTelemetry3D {
+    this.isOverview = false;
+    this.targetFov = 62;
     this.activeSeatId = seat.gheId;
     this.refreshSeatHighlights();
 
@@ -260,10 +380,30 @@ export class AuditoriumScene3D {
     if (instant || !this.hasInitializedCamera) {
       this.currentCamPos.copy(pos);
       this.currentLookTarget.copy(this.targetLookBase);
+      this.currentFov = 62;
+      this.camera.fov = 62;
+      this.camera.updateProjectionMatrix();
       this.hasInitializedCamera = true;
     }
 
     return this.computeTelemetry(seat);
+  }
+
+  /**
+   * Smoothly flies the 3D camera up to an elevated wide-angle rear vantage point
+   * showing the entire auditorium, screen, walls, aisles, and all 3D seats.
+   */
+  focusOverview(): void {
+    this.isOverview = true;
+    this.targetFov = 72;
+    this.refreshSeatHighlights();
+
+    const backStepY = (this.soHang - 1) * this.rowRiseY;
+    const overviewY = Math.min(this.roomHeight - 1.05, backStepY + 3.25);
+    const overviewZ = this.roomDepth - 0.85;
+
+    this.targetCamPos.set(0, overviewY, overviewZ);
+    this.targetLookBase.set(0, Math.max(2.1, this.screenCenterY - 0.85), this.frontRowZ * 0.52);
   }
 
   computeTelemetry(seat: SuatChieuSeatItem): OpticalTelemetry3D {
@@ -360,32 +500,30 @@ export class AuditoriumScene3D {
   // ==================== SCENE BUILDERS ====================
 
   private buildLighting(): void {
-    // Low ambient theater darkness
-    const ambient = new THREE.AmbientLight(0x283248, 0.72);
+    // Balanced ambient + hemisphere fill for rich theater depth with minimal shader cost
+    const ambient = new THREE.AmbientLight(0x2d3850, 0.85);
     this.scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0x3a4d7a, 0x160a0d, 0.45);
+    const hemi = new THREE.HemisphereLight(0x415688, 0x1a0c10, 0.55);
     this.scene.add(hemi);
 
-    // Soft bluish light spilling out from the cinema screen onto front rows
-    const screenBounce = new THREE.PointLight(0x9fb8ff, 3.6, this.roomDepth * 1.15, 1.4);
+    // Soft bluish light spilling out from the cinema screen onto front & mid rows
+    const screenBounce = new THREE.PointLight(0x9fb8ff, 3.8, this.roomDepth * 1.2, 1.35);
     screenBounce.position.set(0, this.screenCenterY, 2.2);
     this.scene.add(screenBounce);
 
-    // Warm wall sconce lights along left & right walls
-    const sconceCount = Math.max(3, Math.min(5, Math.ceil(this.soHang / 2)));
-    for (let i = 0; i < sconceCount; i++) {
-      const z = 3.2 + (i * (this.roomDepth - 5.2)) / Math.max(1, sconceCount - 1);
-      const y = 2.6 + (i / Math.max(1, sconceCount - 1)) * (this.soHang - 1) * this.rowRiseY * 0.72;
+    // 2 balanced warm wall sconce lights (left & right) instead of 8-10 overlapping PointLights
+    const midZ = this.frontRowZ + (this.soHang - 1) * this.rowPitchZ * 0.55;
+    const midY = 2.8 + (this.soHang - 1) * this.rowRiseY * 0.45;
+    const wallLightRange = Math.max(12, this.roomDepth * 0.95);
 
-      const leftLight = new THREE.PointLight(0xffae52, 1.35, 8.5, 1.8);
-      leftLight.position.set(-this.roomWidth / 2 + 0.55, y, z);
-      this.scene.add(leftLight);
+    const leftLight = new THREE.PointLight(0xffae52, 2.35, wallLightRange, 1.45);
+    leftLight.position.set(-this.roomWidth / 2 + 0.75, midY, midZ);
+    this.scene.add(leftLight);
 
-      const rightLight = new THREE.PointLight(0xffae52, 1.35, 8.5, 1.8);
-      rightLight.position.set(this.roomWidth / 2 - 0.55, y, z);
-      this.scene.add(rightLight);
-    }
+    const rightLight = new THREE.PointLight(0xffae52, 2.35, wallLightRange, 1.45);
+    rightLight.position.set(this.roomWidth / 2 - 0.75, midY, midZ);
+    this.scene.add(rightLight);
   }
 
   private buildRoomShell(): void {
@@ -453,42 +591,72 @@ export class AuditoriumScene3D {
     ceiling.rotation.x = Math.PI / 2;
     this.scene.add(ceiling);
 
-    // Vertical acoustic wall ribs + warm sconce fixtures along both side walls
+    // Vertical acoustic wall ribs + warm sconce fixtures (instanced into 2 draw calls!)
     const ribGeo = new THREE.BoxGeometry(0.14, this.roomHeight - 0.4, 0.36);
     const sconceMat = new THREE.MeshBasicMaterial({ color: 0xffc778 });
     const sconceGeo = new THREE.BoxGeometry(0.08, 0.65, 0.14);
 
+    const ribPositions: THREE.Vector3[] = [];
+    const sconcePositions: THREE.Vector3[] = [];
+
     let idx = 0;
     for (let z = 1.6; z < this.roomDepth - 1.2; z += 1.45) {
-      const lRib = new THREE.Mesh(ribGeo, ribMat);
-      lRib.position.set(-this.roomWidth / 2 + 0.07, this.roomHeight / 2, z);
-      this.scene.add(lRib);
-
-      const rRib = new THREE.Mesh(ribGeo, ribMat);
-      rRib.position.set(this.roomWidth / 2 - 0.07, this.roomHeight / 2, z);
-      this.scene.add(rRib);
+      ribPositions.push(new THREE.Vector3(-this.roomWidth / 2 + 0.07, this.roomHeight / 2, z));
+      ribPositions.push(new THREE.Vector3(this.roomWidth / 2 - 0.07, this.roomHeight / 2, z));
 
       if (idx % 2 === 1) {
         const progress = Math.min(1, z / this.roomDepth);
         const sy = 2.6 + progress * (this.soHang - 1) * this.rowRiseY * 0.7;
-
-        const lSconce = new THREE.Mesh(sconceGeo, sconceMat);
-        lSconce.position.set(-this.roomWidth / 2 + 0.16, sy, z);
-        this.scene.add(lSconce);
-
-        const rSconce = new THREE.Mesh(sconceGeo, sconceMat);
-        rSconce.position.set(this.roomWidth / 2 - 0.16, sy, z);
-        this.scene.add(rSconce);
+        sconcePositions.push(new THREE.Vector3(-this.roomWidth / 2 + 0.16, sy, z));
+        sconcePositions.push(new THREE.Vector3(this.roomWidth / 2 - 0.16, sy, z));
       }
       idx++;
     }
 
-    // Ceiling transverse acoustic baffles
-    const beamGeo = new THREE.BoxGeometry(this.roomWidth - 0.2, 0.24, 0.28);
+    const dummy = new THREE.Object3D();
+    if (ribPositions.length > 0) {
+      const ribsInst = new THREE.InstancedMesh(ribGeo, ribMat, ribPositions.length);
+      ribPositions.forEach((p, i) => {
+        dummy.position.copy(p);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        ribsInst.setMatrixAt(i, dummy.matrix);
+      });
+      ribsInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(ribsInst);
+    }
+
+    if (sconcePositions.length > 0) {
+      const sconcesInst = new THREE.InstancedMesh(sconceGeo, sconceMat, sconcePositions.length);
+      sconcePositions.forEach((p, i) => {
+        dummy.position.copy(p);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        sconcesInst.setMatrixAt(i, dummy.matrix);
+      });
+      sconcesInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(sconcesInst);
+    }
+
+    // Ceiling transverse acoustic baffles (1 instanced draw call)
+    const beamZs: number[] = [];
     for (let z = 2.2; z < this.roomDepth - 1.0; z += 2.2) {
-      const beam = new THREE.Mesh(beamGeo, ribMat);
-      beam.position.set(0, this.roomHeight - 0.12, z);
-      this.scene.add(beam);
+      beamZs.push(z);
+    }
+    if (beamZs.length > 0) {
+      const beamGeo = new THREE.BoxGeometry(this.roomWidth - 0.2, 0.24, 0.28);
+      const beamsInst = new THREE.InstancedMesh(beamGeo, ribMat, beamZs.length);
+      beamZs.forEach((z, i) => {
+        dummy.position.set(0, this.roomHeight - 0.12, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        beamsInst.setMatrixAt(i, dummy.matrix);
+      });
+      beamsInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(beamsInst);
     }
 
     // Classic green EXIT signs at front left & right corners
@@ -620,7 +788,8 @@ export class AuditoriumScene3D {
       }
     }
 
-    // Stadium stepped tiers for each row
+    // Stadium stepped tiers + instanced glowing amber aisle LED step markers
+    const ledPositions: THREE.Vector3[] = [];
     for (let r = 0; r < this.soHang; r++) {
       const tierY = r * this.rowRiseY;
       const tierZ = this.frontRowZ + r * this.rowPitchZ;
@@ -634,53 +803,61 @@ export class AuditoriumScene3D {
       stepBox.position.set(0, tierY - height / 2, tierZ + (depth - this.rowPitchZ) / 2);
       this.scene.add(stepBox);
 
-      // Glowing amber LED step markers along aisles
       for (const ax of aisleXs) {
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.028, 0.04), ledMat);
-        led.position.set(ax, tierY + 0.02, tierZ - this.rowPitchZ / 2 + 0.02);
-        this.scene.add(led);
+        ledPositions.push(new THREE.Vector3(ax, tierY + 0.02, tierZ - this.rowPitchZ / 2 + 0.02));
       }
+    }
+
+    if (ledPositions.length > 0) {
+      const ledGeo = new THREE.BoxGeometry(0.46, 0.028, 0.04);
+      const ledsInst = new THREE.InstancedMesh(ledGeo, ledMat, ledPositions.length);
+      const dummy = new THREE.Object3D();
+      ledPositions.forEach((p, i) => {
+        dummy.position.copy(p);
+        dummy.updateMatrix();
+        ledsInst.setMatrixAt(i, dummy.matrix);
+      });
+      ledsInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(ledsInst);
     }
   }
 
   private buildSeats3D(seats: SuatChieuSeatItem[]): void {
-    // Shared geometries for high performance
-    const cushionGeo = new THREE.BoxGeometry(0.52, 0.12, 0.46);
-    const backGeo = new THREE.BoxGeometry(0.54, 0.64, 0.11);
-    const headGeo = new THREE.BoxGeometry(0.5, 0.16, 0.13);
-    const armGeo = new THREE.BoxGeometry(0.07, 0.26, 0.42);
-    const legGeo = new THREE.BoxGeometry(0.08, 0.34, 0.08);
+    const activeSeats = seats.filter((s) => s.trangThai);
+    const count = activeSeats.length;
+    if (count === 0) return;
 
-    const coupleCushionGeo = new THREE.BoxGeometry(0.6, 0.13, 0.48);
-    const coupleBackGeo = new THREE.BoxGeometry(0.62, 0.66, 0.12);
-    const coupleHeadGeo = new THREE.BoxGeometry(0.58, 0.17, 0.14);
+    // Unit-width geometries scaled per instance (standard vs couple) — ONLY 5 draw calls for all seats!
+    const legGeo = new THREE.BoxGeometry(0.08, 0.34, 0.08);
+    const armGeo = new THREE.BoxGeometry(0.07, 0.26, 0.42);
+    const cushionGeo = new THREE.BoxGeometry(1, 0.12, 0.46);
+    const backGeo = new THREE.BoxGeometry(1, 0.64, 0.11);
+    const headGeo = new THREE.BoxGeometry(1, 0.16, 0.13);
 
     const frameMat = new THREE.MeshStandardMaterial({
       color: 0x16181e,
       roughness: 0.72,
       metalness: 0.35,
     });
-
-    const stdFabricMat = new THREE.MeshStandardMaterial({
-      color: 0x8e1824,
+    const fabricMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
       roughness: 0.82,
     });
-    const vipFabricMat = new THREE.MeshStandardMaterial({
-      color: 0xa61d2c,
-      roughness: 0.78,
-    });
-    const coupleFabricMat = new THREE.MeshStandardMaterial({
-      color: 0x0f6b63,
-      roughness: 0.8,
-    });
-    const takenFabricMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2227,
-      roughness: 0.88,
+    const headrestMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.72,
     });
 
-    for (const seat of seats) {
-      if (!seat.trangThai) continue;
+    const legsInst = new THREE.InstancedMesh(legGeo, frameMat, count);
+    const armsInst = new THREE.InstancedMesh(armGeo, frameMat, count * 2);
+    const cushionsInst = new THREE.InstancedMesh(cushionGeo, fabricMat, count);
+    const backsInst = new THREE.InstancedMesh(backGeo, fabricMat, count);
+    const headsInst = new THREE.InstancedMesh(headGeo, headrestMat, count);
 
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    activeSeats.forEach((seat, idx) => {
       const rowIdx = this.rowToIndex(seat.hangGhe);
       const x = this.colToX(seat.cotGhe);
       const floorY = rowIdx * this.rowRiseY;
@@ -690,15 +867,15 @@ export class AuditoriumScene3D {
       const isCouple = kind === 'couple';
       const isTaken = seat.trangThaiDat === 'da-dat';
 
-      const bodyMat = isTaken
-        ? takenFabricMat
+      const bodyColorHex = isTaken
+        ? 0x3b2227
         : kind === 'vip'
-          ? vipFabricMat
+          ? 0xa61d2c
           : isCouple
-            ? coupleFabricMat
-            : stdFabricMat;
+            ? 0x0f6b63
+            : 0x8e1824;
 
-      const baseHeadColor = isTaken
+      const headColorHex = isTaken
         ? 0x45272d
         : kind === 'vip'
           ? 0xd97706
@@ -706,113 +883,263 @@ export class AuditoriumScene3D {
             ? 0x29a195
             : 0xa41f2d;
 
-      const headrestMat = new THREE.MeshStandardMaterial({
-        color: baseHeadColor,
-        roughness: 0.72,
-        emissive: new THREE.Color(0x000000),
-      });
-
-      const group = new THREE.Group();
-      group.position.set(x, floorY, z);
-
       // Pedestal
-      const leg = new THREE.Mesh(legGeo, frameMat);
-      leg.position.set(0, 0.17, 0.04);
-      group.add(leg);
-
-      // Seat cushion
-      const cushion = new THREE.Mesh(isCouple ? coupleCushionGeo : cushionGeo, bodyMat);
-      cushion.position.set(0, 0.4, -0.02);
-      group.add(cushion);
-
-      // Reclined plush backrest
-      const back = new THREE.Mesh(isCouple ? coupleBackGeo : backGeo, bodyMat);
-      back.position.set(0, 0.72, 0.2);
-      back.rotation.x = 0.14;
-      group.add(back);
-
-      // Headrest bolster (top accent visible from rows behind!)
-      const head = new THREE.Mesh(isCouple ? coupleHeadGeo : headGeo, headrestMat);
-      head.position.set(0, 1.07, 0.25);
-      head.rotation.x = 0.12;
-      group.add(head);
+      dummy.position.set(x, floorY + 0.17, z + 0.04);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      const legMatrix = dummy.matrix.clone();
+      legsInst.setMatrixAt(idx, legMatrix);
 
       // Left & Right armrests
       const armOffset = isCouple ? 0.31 : 0.28;
-      const lArm = new THREE.Mesh(armGeo, frameMat);
-      lArm.position.set(-armOffset, 0.56, 0.02);
-      group.add(lArm);
+      dummy.position.set(x - armOffset, floorY + 0.56, z + 0.02);
+      dummy.updateMatrix();
+      const lArmMatrix = dummy.matrix.clone();
+      armsInst.setMatrixAt(idx * 2, lArmMatrix);
 
-      const rArm = new THREE.Mesh(armGeo, frameMat);
-      rArm.position.set(armOffset, 0.56, 0.02);
-      group.add(rArm);
+      dummy.position.set(x + armOffset, floorY + 0.56, z + 0.02);
+      dummy.updateMatrix();
+      const rArmMatrix = dummy.matrix.clone();
+      armsInst.setMatrixAt(idx * 2 + 1, rArmMatrix);
 
-      this.scene.add(group);
-      this.seatMeshByGheId.set(seat.gheId, {
-        group,
-        headrestMat,
-        baseHeadrestColor: baseHeadColor,
-        baseEmissive: 0x000000,
-        worldPos: new THREE.Vector3(x, floorY + this.eyeHeightAboveFloor, z),
+      // Seat cushion
+      dummy.position.set(x, floorY + 0.4, z - 0.02);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(isCouple ? 0.6 : 0.52, isCouple ? 1.08 : 1, isCouple ? 1.04 : 1);
+      dummy.updateMatrix();
+      const cushionMatrix = dummy.matrix.clone();
+      cushionsInst.setMatrixAt(idx, cushionMatrix);
+      color.setHex(bodyColorHex);
+      cushionsInst.setColorAt(idx, color);
+
+      // Reclined plush backrest
+      dummy.position.set(x, floorY + 0.72, z + 0.2);
+      dummy.rotation.set(0.14, 0, 0);
+      dummy.scale.set(isCouple ? 0.62 : 0.54, isCouple ? 1.03 : 1, isCouple ? 1.09 : 1);
+      dummy.updateMatrix();
+      const backMatrix = dummy.matrix.clone();
+      backsInst.setMatrixAt(idx, backMatrix);
+      backsInst.setColorAt(idx, color);
+
+      // Headrest bolster
+      dummy.position.set(x, floorY + 1.07, z + 0.25);
+      dummy.rotation.set(0.12, 0, 0);
+      dummy.scale.set(isCouple ? 0.58 : 0.5, isCouple ? 1.06 : 1, isCouple ? 1.08 : 1);
+      dummy.updateMatrix();
+      const headMatrix = dummy.matrix.clone();
+      headsInst.setMatrixAt(idx, headMatrix);
+      color.setHex(headColorHex);
+      headsInst.setColorAt(idx, color);
+
+      this.seatInstanceByGheId.set(seat.gheId, {
+        index: idx,
+        isCouple,
+        baseHeadColor: headColorHex,
+        x,
+        floorY,
+        z,
+        legMatrix,
+        lArmMatrix,
+        rArmMatrix,
+        cushionMatrix,
+        backMatrix,
+        headMatrix,
       });
+    });
+
+    legsInst.instanceMatrix.needsUpdate = true;
+    armsInst.instanceMatrix.needsUpdate = true;
+    cushionsInst.instanceMatrix.needsUpdate = true;
+    backsInst.instanceMatrix.needsUpdate = true;
+    headsInst.instanceMatrix.needsUpdate = true;
+    if (cushionsInst.instanceColor) cushionsInst.instanceColor.needsUpdate = true;
+    if (backsInst.instanceColor) backsInst.instanceColor.needsUpdate = true;
+    if (headsInst.instanceColor) headsInst.instanceColor.needsUpdate = true;
+
+    this.legsInstanced = legsInst;
+    this.armsInstanced = armsInst;
+    this.cushionsInstanced = cushionsInst;
+    this.backsInstanced = backsInst;
+    this.headsInstanced = headsInst;
+
+    this.scene.add(legsInst, armsInst, cushionsInst, backsInst, headsInst);
+
+    // Lightweight glowing highlight caps ONLY for selected seats (<=8) and overview beacon (1)
+    this.highlightCapGeo = new THREE.BoxGeometry(1, 0.168, 0.138);
+    this.highlightSelectedMat = new THREE.MeshBasicMaterial({ color: 0xb7c4ff });
+    this.highlightOverviewMat = new THREE.MeshBasicMaterial({ color: 0x6bd8cb });
+    this.highlightCapsGroup = new THREE.Group();
+    this.scene.add(this.highlightCapsGroup);
+  }
+
+  private setSeatVisibilityByGheId(gheId: number, visible: boolean): void {
+    const entry = this.seatInstanceByGheId.get(gheId);
+    if (
+      !entry ||
+      !this.legsInstanced ||
+      !this.armsInstanced ||
+      !this.cushionsInstanced ||
+      !this.backsInstanced ||
+      !this.headsInstanced
+    ) {
+      return;
     }
+
+    const i = entry.index;
+    this.legsInstanced.setMatrixAt(i, visible ? entry.legMatrix : this.zeroMatrix);
+    this.armsInstanced.setMatrixAt(i * 2, visible ? entry.lArmMatrix : this.zeroMatrix);
+    this.armsInstanced.setMatrixAt(i * 2 + 1, visible ? entry.rArmMatrix : this.zeroMatrix);
+    this.cushionsInstanced.setMatrixAt(i, visible ? entry.cushionMatrix : this.zeroMatrix);
+    this.backsInstanced.setMatrixAt(i, visible ? entry.backMatrix : this.zeroMatrix);
+    this.headsInstanced.setMatrixAt(i, visible ? entry.headMatrix : this.zeroMatrix);
+
+    this.legsInstanced.instanceMatrix.needsUpdate = true;
+    this.armsInstanced.instanceMatrix.needsUpdate = true;
+    this.cushionsInstanced.instanceMatrix.needsUpdate = true;
+    this.backsInstanced.instanceMatrix.needsUpdate = true;
+    this.headsInstanced.instanceMatrix.needsUpdate = true;
   }
 
   private refreshSeatHighlights(): void {
-    for (const [gheId, entry] of this.seatMeshByGheId.entries()) {
-      // Hide the exact chair the camera is sitting in so it never blocks camera lens
-      entry.group.visible = gheId !== this.activeSeatId;
-
-      if (this.selectedIds.has(gheId)) {
-        entry.headrestMat.color.setHex(0x9fb8ff);
-        entry.headrestMat.emissive.setHex(0x2646b8);
-      } else {
-        entry.headrestMat.color.setHex(entry.baseHeadrestColor);
-        entry.headrestMat.emissive.setHex(entry.baseEmissive);
+    // 1. Update hidden seat (hide viewer's own chair only in seat view; show all in overview)
+    const nextHidden = this.isOverview ? null : this.activeSeatId;
+    if (this.hiddenSeatGheId !== nextHidden) {
+      if (this.hiddenSeatGheId !== null) {
+        this.setSeatVisibilityByGheId(this.hiddenSeatGheId, true);
       }
+      if (nextHidden !== null) {
+        this.setSeatVisibilityByGheId(nextHidden, false);
+      }
+      this.hiddenSeatGheId = nextHidden;
+    }
+
+    // 2. Rebuild lightweight glowing highlight caps for selected seats + overview beacon
+    if (
+      !this.highlightCapsGroup ||
+      !this.highlightCapGeo ||
+      !this.highlightSelectedMat ||
+      !this.highlightOverviewMat
+    ) {
+      return;
+    }
+    while (this.highlightCapsGroup.children.length > 0) {
+      this.highlightCapsGroup.remove(this.highlightCapsGroup.children[0]);
+    }
+
+    const highlightedIds = new Set<number>(this.selectedIds);
+    if (this.isOverview && this.activeSeatId !== null) {
+      highlightedIds.add(this.activeSeatId);
+    }
+
+    for (const gheId of highlightedIds) {
+      if (gheId === nextHidden) continue;
+      const entry = this.seatInstanceByGheId.get(gheId);
+      if (!entry) continue;
+
+      const isOverviewBeacon = this.isOverview && gheId === this.activeSeatId;
+      const cap = new THREE.Mesh(
+        this.highlightCapGeo,
+        isOverviewBeacon ? this.highlightOverviewMat : this.highlightSelectedMat
+      );
+      cap.position.set(entry.x, entry.floorY + 1.07, entry.z + 0.25);
+      cap.rotation.set(0.12, 0, 0);
+      cap.scale.set(
+        entry.isCouple ? 0.585 : 0.505,
+        entry.isCouple ? 1.07 : 1.01,
+        entry.isCouple ? 1.09 : 1.02
+      );
+      this.highlightCapsGroup.add(cap);
+    }
+
+    if (this.headsInstanced?.instanceColor) {
+      for (const [gheId, entry] of this.seatInstanceByGheId.entries()) {
+        if (this.isOverview && gheId === this.activeSeatId) {
+          this.tmpColor.setHex(0x86f2e4);
+        } else if (this.selectedIds.has(gheId)) {
+          this.tmpColor.setHex(0xb7c4ff);
+        } else {
+          this.tmpColor.setHex(entry.baseHeadColor);
+        }
+        this.headsInstanced.setColorAt(entry.index, this.tmpColor);
+      }
+      this.headsInstanced.instanceColor.needsUpdate = true;
     }
   }
 
   // ==================== ANIMATION LOOP ====================
 
   private startLoop(): void {
-    const animate = () => {
+    this.lastFrameTime = performance.now();
+
+    const animate = (now: number) => {
       if (this.disposed) return;
 
-      // Smoothly fly camera toward target seat position
-      this.currentCamPos.lerp(this.targetCamPos, 0.1);
-      this.currentLookTarget.lerp(this.targetLookBase, 0.1);
+      // Frame-rate independent deltaTime (smooth at 60Hz, 120Hz, 144Hz, or 200Hz!)
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+      this.lastFrameTime = now;
+
+      const camAlpha = 1 - Math.exp(-6.5 * dt);
+      const mouseAlpha = 1 - Math.exp(-6.2 * dt);
+
+      // Smoothly fly camera toward target seat / overview position
+      this.currentCamPos.lerp(this.targetCamPos, camAlpha);
+      this.currentLookTarget.lerp(this.targetLookBase, camAlpha);
+
+      // Smoothly transition lens FOV between seat eye view (62°) and wide overview (72°)
+      if (Math.abs(this.targetFov - this.currentFov) > 0.04) {
+        this.currentFov += (this.targetFov - this.currentFov) * camAlpha;
+        this.camera.fov = this.currentFov;
+        this.camera.updateProjectionMatrix();
+      }
 
       // Smoothly interpolate mouse head-look
-      this.currentMouseX += (this.targetMouseX - this.currentMouseX) * 0.095;
-      this.currentMouseY += (this.targetMouseY - this.currentMouseY) * 0.095;
+      this.currentMouseX += (this.targetMouseX - this.currentMouseX) * mouseAlpha;
+      this.currentMouseY += (this.targetMouseY - this.currentMouseY) * mouseAlpha;
 
       this.camera.position.copy(this.currentCamPos);
 
-      // Compute look direction + mouse-driven head yaw/pitch around screen sightline
-      const toScreen = new THREE.Vector3().subVectors(this.currentLookTarget, this.currentCamPos);
-      const dist = Math.max(1, toScreen.length());
-      const baseYaw = Math.atan2(-toScreen.x, -toScreen.z);
-      const basePitch = Math.atan2(toScreen.y, Math.hypot(toScreen.x, toScreen.z));
+      // Compute look direction + mouse-driven head yaw/pitch (zero heap allocations)
+      this.tmpToScreen.subVectors(this.currentLookTarget, this.currentCamPos);
+      const dist = Math.max(1, this.tmpToScreen.length());
+      const baseYaw = Math.atan2(-this.tmpToScreen.x, -this.tmpToScreen.z);
+      const basePitch = Math.atan2(
+        this.tmpToScreen.y,
+        Math.hypot(this.tmpToScreen.x, this.tmpToScreen.z)
+      );
 
-      // Moving mouse right turns viewer's head right (-yaw in Three.js Y-up), up tilts head up (+pitch)
-      const yaw = baseYaw - this.currentMouseX * 0.44; // ±25° natural head turn
+      const yawRange = this.isOverview ? 0.54 : 0.44;
+      const pitchRange = this.isOverview ? 0.34 : 0.28;
+      const minPitch = this.isOverview ? -0.72 : -0.52;
+
+      const yaw = baseYaw - this.currentMouseX * yawRange;
       const pitch = Math.max(
-        -0.52,
-        Math.min(0.55, basePitch - this.currentMouseY * 0.28)
-      ); // ±16° natural vertical tilt
+        minPitch,
+        Math.min(0.55, basePitch - this.currentMouseY * pitchRange)
+      );
 
       const cosP = Math.cos(pitch);
-      const lookDir = new THREE.Vector3(
-        -Math.sin(yaw) * cosP,
-        Math.sin(pitch),
-        -Math.cos(yaw) * cosP
-      );
-      const finalTarget = this.currentCamPos.clone().addScaledVector(lookDir, dist);
-      this.camera.lookAt(finalTarget);
+      this.tmpLookDir.set(-Math.sin(yaw) * cosP, Math.sin(pitch), -Math.cos(yaw) * cosP);
+      this.tmpFinalTarget.copy(this.currentCamPos).addScaledVector(this.tmpLookDir, dist);
+      this.camera.lookAt(this.tmpFinalTarget);
 
-      if (this.trailerCssObject) {
-        this.cssRenderer.render(this.cssScene, this.camera);
+      if (this.trailerCssObject && !this.isTrailerBooting) {
+        const camMoved =
+          this.cssDirty ||
+          this.lastCssCamPos.distanceToSquared(this.camera.position) > 1e-6 ||
+          this.lastCssLookTarget.distanceToSquared(this.tmpFinalTarget) > 1e-5 ||
+          Math.abs(this.lastCssFov - this.camera.fov) > 0.01;
+
+        // Throttle CSS3D DOM matrix3d writes to ~60Hz & skip completely when camera is stationary
+        // so Chrome's hardware video decoder never stalls re-uploading the iframe texture at 200Hz!
+        if (camMoved && (this.cssDirty || now - this.lastCssRenderTime >= 16)) {
+          this.cssRenderer.render(this.cssScene, this.camera);
+          this.lastCssCamPos.copy(this.camera.position);
+          this.lastCssLookTarget.copy(this.tmpFinalTarget);
+          this.lastCssFov = this.camera.fov;
+          this.lastCssRenderTime = now;
+          this.cssDirty = false;
+        }
       }
       this.renderer.render(this.scene, this.camera);
       this.rafId = requestAnimationFrame(animate);
@@ -829,6 +1156,7 @@ export class AuditoriumScene3D {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.cssRenderer.setSize(width, height);
+    this.cssDirty = true;
   }
 
   // ==================== PROCEDURAL TEXTURES ====================
@@ -944,7 +1272,21 @@ export class AuditoriumScene3D {
 
   private clearScene(): void {
     this.clearTrailerCssObject();
-    this.seatMeshByGheId.clear();
+    this.seatInstanceByGheId.clear();
+    this.legsInstanced = null;
+    this.armsInstanced = null;
+    this.cushionsInstanced = null;
+    this.backsInstanced = null;
+    this.headsInstanced = null;
+    this.highlightCapsGroup = null;
+    this.highlightCapGeo?.dispose();
+    this.highlightCapGeo = null;
+    this.highlightSelectedMat?.dispose();
+    this.highlightSelectedMat = null;
+    this.highlightOverviewMat?.dispose();
+    this.highlightOverviewMat = null;
+    this.hiddenSeatGheId = null;
+
     this.screenTexture?.dispose();
     this.screenTexture = null;
     this.screenMaterial?.dispose();

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Phim } from '../../../core/models/phim.model';
+import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
@@ -66,6 +67,7 @@ const DEFAULT_FALLBACK_SLIDES: HeroSlide[] = [
 export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly phongChieuService = inject(PhongChieuService);
+  private readonly bookingCache = inject(BookingFlowCacheService);
   private readonly hostEl = inject(ElementRef<HTMLElement>);
 
   readonly activeNavKey = signal<'home' | 'phim'>('home');
@@ -73,6 +75,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
   readonly heroPlayKey = signal(0);
   readonly fastPhimTrigger = signal(0);
   readonly activeHeroIndex = signal(0);
+  readonly prevHeroSlide = signal<HeroSlide | null>(null);
   readonly heroSlides = signal<HeroSlide[]>(DEFAULT_FALLBACK_SLIDES);
   private heroObserver: IntersectionObserver | null = null;
 
@@ -148,6 +151,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
       rooms: this.phongChieuService.getAll().pipe(catchError(() => of(null))),
     }).subscribe(({ featured, phimsPaged, rooms }) => {
       if (featured && featured.length > 0) {
+        this.bookingCache.setMovies(featured);
         const slides = featured.map((movie, idx) => this.mapMovieToHeroSlide(movie, idx));
         this.heroSlides.set(slides);
         this.activeHeroIndex.set(0);
@@ -161,6 +165,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
       if (rooms && rooms.length > 0) {
         const activeRooms = rooms.filter((r) => r.trangThai);
         const targetRooms = activeRooms.length > 0 ? activeRooms : rooms;
+        this.bookingCache.setRooms(targetRooms);
         this.roomCount.set(targetRooms.length);
         const totalSeats = targetRooms.reduce(
           (sum, r) => sum + (r.tongSoGhe || r.soHang * r.soCot),
@@ -219,6 +224,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
     this.slideTimer = setInterval(() => {
       const len = this.heroSlides().length;
       if (len > 1) {
+        this.prevHeroSlide.set(this.currentSlide());
         this.activeHeroIndex.update((i) => (i + 1) % len);
       }
     }, 6500);
@@ -232,6 +238,8 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
   }
 
   selectSlide(index: number): void {
+    if (index === this.activeHeroIndex()) return;
+    this.prevHeroSlide.set(this.currentSlide());
     this.activeHeroIndex.set(index);
     this.startAutoSlide();
   }

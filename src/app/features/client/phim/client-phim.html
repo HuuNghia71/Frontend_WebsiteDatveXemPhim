@@ -91,13 +91,25 @@
   <!-- 2. SPOTLIGHT SHOWCASE & NUMBERED POSTER STRIP -->
   <section class="spotlight-section" aria-label="Phim nổi bật Aura Cinema">
     @if (spotlightMovie(); as activeSpot) {
+      @if (prevSpotlightMovie(); as prevSpot) {
+        @if (prevSpot.phimId !== activeSpot.phimId) {
+          <img
+            [src]="getBackdropUrl(prevSpot)"
+            alt=""
+            aria-hidden="true"
+            class="spotlight-bg spotlight-bg--prev"
+            [class.spotlight-bg--poster-fallback]="isUsingPosterFallback(prevSpot)"
+          />
+        }
+      }
       @for (spot of [activeSpot]; track spot.phimId + '-' + stagePlayKey()) {
         <img
           [src]="getBackdropUrl(spot)"
           [alt]="'Ảnh nền phim ' + spot.tenPhim"
-          class="spotlight-bg"
+          class="spotlight-bg spotlight-bg--current"
           [class.spotlight-bg--poster-fallback]="isUsingPosterFallback(spot)"
         />
+        <div class="spotlight-bg-sheen" aria-hidden="true"></div>
       }
       <div class="spotlight-gradient-x" aria-hidden="true"></div>
       <div class="spotlight-gradient-y" aria-hidden="true"></div>
