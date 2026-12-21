@@ -538,32 +538,17 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     this.summaryPulseKey.update((k) => k + 1);
   }
 
-  // ==================== STEP 2 SEAT PREVIEW MODAL ====================
+  // ==================== STEP 2 NAVIGATION ====================
 
   openSeatSelection(): void {
     const session = this.selectedSession();
-    if (!session) {
+    const activeMovie = this.movie();
+    if (!session || !activeMovie) {
       this.showToast('Vui lòng chọn ngày và suất chiếu đang mở bán trước khi chọn ghế.');
       return;
     }
 
-    if (this.seatCloseTimer) {
-      clearTimeout(this.seatCloseTimer);
-      this.seatCloseTimer = null;
-    }
-    this.isSeatModalClosing.set(false);
-    this.showSeatModal.set(true);
-    this.selectedSeatIds.set([]);
-    this.seatMap.set(null);
-    this.isLoadingSeatMap.set(true);
-
-    this.phongChieuService
-      .getSeatMap(session.phongChieuId)
-      .pipe(catchError(() => of(null)))
-      .subscribe((map) => {
-        this.isLoadingSeatMap.set(false);
-        this.seatMap.set(map);
-      });
+    void this.router.navigate(['/dat-ve', activeMovie.phimId, 'chon-ghe', session.suatChieuId]);
   }
 
   closeSeatModal(): void {

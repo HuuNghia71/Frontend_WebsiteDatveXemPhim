@@ -1,0 +1,329 @@
+<div class="auditorium-shell">
+  <!-- Shared Topbar -->
+  <app-client-topbar activeKey="phim" />
+
+  <!-- Main Auditorium Seat Selection Stage -->
+  <main class="auditorium-stage" [class.is-ready]="stageReady()">
+    @if (isLoading()) {
+      <div class="auditorium-state-box">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang tải sơ đồ ghế phòng chiếu...</span>
+      </div>
+    } @else if (errorMessage() || !showtime()) {
+      <div class="auditorium-state-box">
+        <span class="material-symbols-outlined">event_seat</span>
+        <h2>{{ errorMessage() || 'Không tìm thấy suất chiếu' }}</h2>
+        <p>Vui lòng quay lại chọn suất chiếu khác đang mở bán.</p>
+        <a routerLink="/phim" class="btn-back-fallback">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Về danh sách phim</span>
+        </a>
+      </div>
+    } @else if (showtime(); as s) {
+      <div class="auditorium-inner">
+        <!-- Contextual Auditorium Header -->
+        <section class="auditorium-header anim-header" aria-label="Thông tin suất chiếu">
+          <div class="header-left">
+            <button
+              type="button"
+              class="back-icon-btn"
+              aria-label="Quay lại chọn suất chiếu"
+              title="Quay lại chọn ngày & suất chiếu"
+              (click)="goBackToShowtimes()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+
+            <div class="header-movie-info">
+              <h1 class="header-movie-title">{{ s.tenPhim.toUpperCase() }}</h1>
+              <p class="header-movie-sub">{{ formatShowtimeSubtitle(s) }}</p>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <!-- Step Progress Pills -->
+            <div class="steps-mini" aria-label="Tiến trình đặt vé">
+              <span class="step-chip step-chip--done">
+                <span class="material-symbols-outlined">check</span>
+                <span>Suất chiếu</span>
+              </span>
+              <span class="material-symbols-outlined step-arrow" aria-hidden="true">chevron_right</span>
+              <span class="step-chip step-chip--active">
+                <span class="step-num">02</span>
+                <span>Chọn ghế</span>
+              </span>
+              <span class="material-symbols-outlined step-arrow" aria-hidden="true">chevron_right</span>
+              <span class="step-chip">
+                <span class="step-num">03</span>
+                <span>Thanh toán</span>
+              </span>
+            </div>
+
+            <span
+              class="hold-timer-pill tabular-nums"
+              [class.hold-timer-pill--urgent]="isCountdownUrgent()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>Giữ ghế: {{ formattedCountdown() }}</span>
+            </span>
+
+            <button
+              type="button"
+              class="btn-preview-view"
+              title="Xem trước góc nhìn từ ghế ngồi lên màn hình chiếu"
+              (click)="openPreviewModal()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              <span>Xem trước</span>
+            </button>
+
+            <span class="room-format-pill">{{ inferRoomFormat(s.tenPhong) }}</span>
+          </div>
+        </section>
+
+        <!-- Curved Cinema Screen Arc -->
+        <section class="screen-section anim-screen" aria-label="Màn hình chiếu">
+          <div class="screen-arc-wrap">
+            <div class="screen-arc"></div>
+            <div class="screen-glow-cone" aria-hidden="true"></div>
+          </div>
+          <span class="screen-label">MÀN HÌNH CHIẾU</span>
+        </section>
+
+        <!-- Auditorium Seat Map Grid -->
+        <section class="seat-map-section" aria-label="Sơ đồ ghế phòng chiếu">
+          @if (auditoriumRows().length > 0) {
+            <div class="seat-map-grid">
+              @for (row of auditoriumRows(); track row.rowLabel; let rIdx = $index) {
+                <div class="seat-row" [style.--r]="rIdx">
+                  <span class="row-letter">{{ row.rowLabel }}</span>
+
+                  <div class="row-seats">
+                    @for (seat of row.cells; track $index) {
+                      @if (seat) {
+                        @let kind = getSeatKind(seat.tenLoaiGhe);
+                        @let picked = isSelected(seat.gheId);
+                        @let isTaken = seat.trangThaiDat === 'da-dat';
+                        @let isHeld = seat.trangThaiDat === 'tam-giu';
+                        <button
+                          type="button"
+                          class="seat-btn"
+                          [class.seat-btn--vip]="kind === 'vip' && !picked && !isTaken && !isHeld"
+                          [class.seat-btn--couple]="kind === 'couple'"
+                          [class.seat-btn--couple-idle]="kind === 'couple' && !picked && !isTaken && !isHeld"
+                          [class.seat-btn--selected]="picked"
+                          [class.seat-btn--held]="isHeld"
+                          [class.seat-btn--taken]="isTaken"
+                          [disabled]="isTaken || isHeld"
+                          [title]="getSeatTooltip(seat)"
+                          [attr.aria-label]="getSeatTooltip(seat)"
+                          [attr.aria-pressed]="picked"
+                          (click)="toggleSeat(seat)"
+                        >
+                          {{ isTaken ? '×' : seat.tenGhe }}
+                        </button>
+                      } @else {
+                        <span class="seat-aisle" aria-hidden="true"></span>
+                      }
+                    }
+                  </div>
+
+                  <span class="row-letter">{{ row.rowLabel }}</span>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="seat-empty-note">Phòng chiếu này chưa có sơ đồ ghế khả dụng.</div>
+          }
+        </section>
+
+        <!-- Distinct 6-State & Seat Type Legend -->
+        <section class="legend-bar anim-legend" aria-label="Chú thích loại ghế và trạng thái">
+          <div class="legend-item">
+            <span class="lg-swatch lg-swatch--std"></span>
+            <span class="tabular-nums">Ghế Thường ({{ formatCurrency(pricing().thuong) }}đ)</span>
+          </div>
+
+          <div class="legend-item legend-item--vip">
+            <span class="lg-swatch lg-swatch--vip"></span>
+            <span class="tabular-nums">Ghế VIP ({{ formatCurrency(pricing().vip) }}đ)</span>
+          </div>
+
+          <div class="legend-item legend-item--couple">
+            <span class="lg-swatch lg-swatch--couple"></span>
+            <span class="tabular-nums">Ghế Đôi Sweetbox ({{ formatCurrency(pricing().doi) }}đ)</span>
+          </div>
+
+          <div class="legend-item legend-item--selected">
+            <span class="lg-swatch lg-swatch--selected"></span>
+            <span>Đang chọn</span>
+          </div>
+
+          <div class="legend-item legend-item--muted">
+            <span class="lg-swatch lg-swatch--held"></span>
+            <span>Đang tạm giữ</span>
+          </div>
+
+          <div class="legend-item legend-item--muted">
+            <span class="lg-swatch lg-swatch--taken">×</span>
+            <span>Đã đặt</span>
+          </div>
+        </section>
+
+        <!-- Bottom Selected Seats & Checkout Bar -->
+        <section id="booking-summary-bar" class="summary-bar anim-summary" aria-label="Tóm tắt ghế đã chọn">
+          <div class="summary-info">
+            <div class="summary-block">
+              <span class="summary-label">Ghế đã chọn</span>
+              @for (pKey of [summaryPulseKey()]; track pKey) {
+                <span
+                  class="summary-seats tabular-nums"
+                  [class.summary-seats--empty]="selectedSeats().length === 0"
+                >
+                  {{ selectedSeatsSummary() }}
+                </span>
+              }
+            </div>
+
+            <div class="summary-divider" aria-hidden="true"></div>
+
+            <div class="summary-block">
+              <span class="summary-label">Tạm tính vé</span>
+              @for (pKey of [summaryPulseKey()]; track pKey) {
+                <span class="summary-total tabular-nums">{{ formatCurrency(totalTicketAmount()) }}đ</span>
+              }
+            </div>
+          </div>
+
+          <div class="summary-actions">
+            <button
+              type="button"
+              class="btn-preview-view"
+              title="Xem trước góc nhìn từ ghế đã chọn lên màn hình"
+              (click)="openPreviewModal()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              <span>Xem trước</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-clear-seats"
+              [disabled]="selectedSeats().length === 0"
+              (click)="clearSelection()"
+            >
+              Chọn lại
+            </button>
+
+            <button
+              type="button"
+              class="btn-continue-pay"
+              [disabled]="selectedSeats().length === 0"
+              (click)="openConfirmModal()"
+            >
+              <span>Tiếp tục thanh toán</span>
+              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  </main>
+
+  <!-- Shared Footer -->
+  <footer class="auditorium-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Hệ thống rạp chiếu phim Aura Cinema Việt Nam
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- 3D Seat-View Preview Modal ("Xem trước") -->
+@if (showPreviewModal() && seatMapData(); as mapData) {
+  <app-seat-view-preview-modal
+    [showtime]="mapData.suatChieu"
+    [screenImageUrl]="movieBackdropUrl()"
+    [soHang]="mapData.soHang"
+    [soCot]="mapData.soCot"
+    [allSeats]="mapData.ghes"
+    [selectedSeats]="selectedSeats()"
+    [isClosing]="isPreviewClosing()"
+    (closeModal)="closePreviewModal()"
+  />
+}
+
+<!-- Payment Confirmation Preview Modal -->
+@if (showConfirmModal() && showtime(); as s) {
+  <div
+    class="confirm-backdrop"
+    [class.is-closing]="isConfirmClosing()"
+    (click)="closeConfirmModal()"
+  >
+    <div
+      class="confirm-dialog"
+      [class.is-closing]="isConfirmClosing()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="confirm-header">
+        <div class="confirm-title-row">
+          <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+          <h2 id="confirm-modal-title">Xác nhận giữ ghế</h2>
+        </div>
+        <button type="button" class="confirm-close-btn" aria-label="Đóng" (click)="closeConfirmModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="confirm-body">
+        <p class="confirm-movie">{{ s.tenPhim }}</p>
+        <p class="confirm-sub">{{ formatShowtimeSubtitle(s) }}</p>
+
+        <div class="confirm-summary-card">
+          <div class="confirm-row">
+            <span>Ghế đã chọn ({{ selectedSeats().length }})</span>
+            <strong class="tabular-nums">{{ selectedSeatsSummary() }}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Thời gian giữ ghế còn lại</span>
+            <strong class="confirm-warn tabular-nums">{{ formattedCountdown() }}</strong>
+          </div>
+          <div class="confirm-row confirm-row--total">
+            <span>Tổng tiền vé tạm tính</span>
+            <strong class="confirm-total tabular-nums">{{ formatCurrency(totalTicketAmount()) }}đ</strong>
+          </div>
+        </div>
+
+        <p class="confirm-hint">
+          Vui lòng hoàn tất bước chọn bắp nước &amp; thanh toán trước khi hết thời gian giữ ghế.
+        </p>
+      </div>
+
+      <footer class="confirm-footer">
+        <button type="button" class="confirm-btn-cancel" (click)="closeConfirmModal()">Kiểm tra lại</button>
+        <button type="button" class="confirm-btn-ok" (click)="proceedToPayment()">
+          <span>Đồng ý tiếp tục</span>
+          <span class="material-symbols-outlined">arrow_forward</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="auditorium-toast" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">event_seat</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

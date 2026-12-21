@@ -1,0 +1,589 @@
+/* ==========================================================================
+   3D AUDITORIUM SEAT-VIEW PREVIEW MODAL (Smooth <= 0.3s GPU Animations)
+   ========================================================================== */
+
+@keyframes previewBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes previewBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes previewDialogIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes previewDialogOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+}
+
+.preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  background-color: rgba(5, 8, 12, 0.86);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  will-change: opacity;
+  animation: previewBackdropIn 240ms ease-out both;
+
+  &.is-closing {
+    pointer-events: none;
+    animation: previewBackdropOut 210ms ease-in forwards;
+  }
+}
+
+.preview-dialog {
+  width: 100%;
+  max-width: 860px;
+  max-height: calc(100vh - 32px);
+  border-radius: 18px;
+  background-color: #0e1218;
+  border: 1px solid rgba(183, 196, 255, 0.26);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);
+  color: #e4e8f0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  will-change: transform, opacity;
+  animation: previewDialogIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  &.is-closing {
+    animation: previewDialogOut 210ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+/* Header */
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: #11161e;
+}
+
+.preview-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.preview-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #6bd8cb;
+
+  .material-symbols-outlined {
+    font-size: 15px;
+  }
+}
+
+.seat-highlight {
+  color: #b7c4ff;
+  font-family: var(--font-mono);
+}
+
+.seat-type-tag {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background-color: rgba(183, 196, 255, 0.16);
+  border: 1px solid rgba(183, 196, 255, 0.35);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #dbe3ff;
+}
+
+.preview-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #c4c5d7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, transform 160ms ease-out;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    transform: rotate(90deg);
+  }
+}
+
+/* Body */
+.preview-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ================= 3D Auditorium Perspective Viewport ================= */
+.theater-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 8.8;
+  min-height: 270px;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 42%, #182030 0%, #090c11 66%, #05070a 100%);
+  border: 1px solid rgba(183, 196, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theater-ambient-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    rgba(130, 165, 255, 0.34) 0%,
+    rgba(107, 216, 203, 0.12) 38%,
+    transparent 72%
+  );
+  pointer-events: none;
+  transition: opacity 380ms ease-out;
+}
+
+/* Acoustic Side Walls */
+.theater-walls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wall-left,
+.wall-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding: 46px 0 64px;
+}
+
+.wall-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(6, 8, 12, 0.92), transparent);
+  align-items: flex-start;
+  padding-left: 14px;
+}
+
+.wall-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(6, 8, 12, 0.92), transparent);
+  align-items: flex-end;
+  padding-right: 14px;
+}
+
+.wall-sconce {
+  width: 6px;
+  height: 28px;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, rgba(245, 158, 11, 0.8), rgba(245, 158, 11, 0.1));
+  box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.24);
+}
+
+/* Cinema Screen 3D Stage */
+.screen-stage {
+  position: relative;
+  z-index: 2;
+  width: 68%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.cinema-screen-3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid rgba(219, 227, 255, 0.45);
+  background-color: #05070a;
+  box-shadow:
+    0 0 42px rgba(183, 196, 255, 0.32),
+    0 18px 44px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.screen-movie-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+
+  &--poster {
+    object-fit: cover;
+    filter: brightness(0.92);
+  }
+}
+
+.screen-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(6, 9, 14, 0.78) 0%,
+    transparent 45%,
+    rgba(6, 9, 14, 0.25) 100%
+  );
+  pointer-events: none;
+}
+
+.screen-caption {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .screen-caption-room {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: #6bd8cb;
+    text-transform: uppercase;
+  }
+
+  strong {
+    font-family: var(--font-display);
+    font-size: 15px;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Tiered Foreground Seat Silhouettes */
+.foreground-seats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  padding-top: 8px;
+  background: linear-gradient(to top, rgba(5, 7, 10, 0.96) 28%, transparent 100%);
+}
+
+.fg-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(6px + var(--fg, 0) * 3px);
+  width: calc(76% + var(--fg, 0) * 8%);
+  margin-bottom: -10px;
+  opacity: calc(0.42 + var(--fg, 0) * 0.16);
+  transform: scale(calc(0.84 + var(--fg, 0) * 0.08));
+}
+
+.fg-seat-back {
+  flex: 1;
+  height: 28px;
+  border-radius: 8px 8px 2px 2px;
+  background: linear-gradient(to bottom, #1e2430 0%, #0b0e13 100%);
+  border-top: 1px solid rgba(183, 196, 255, 0.16);
+}
+
+.floor-aisle-lights {
+  width: 82%;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+
+  span {
+    width: 14px;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: rgba(245, 158, 11, 0.65);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+  }
+}
+
+/* Overlay Badges */
+.quality-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 600;
+
+  strong {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  &--gold {
+    background-color: rgba(13, 148, 136, 0.85);
+    border: 1px solid rgba(107, 216, 203, 0.6);
+    color: #ffffff;
+  }
+
+  &--good {
+    background-color: rgba(29, 78, 216, 0.82);
+    border: 1px solid rgba(183, 196, 255, 0.55);
+    color: #ffffff;
+  }
+
+  &--fair {
+    background-color: rgba(217, 119, 6, 0.82);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #ffffff;
+  }
+
+  &--edge {
+    background-color: rgba(147, 0, 10, 0.84);
+    border: 1px solid rgba(255, 180, 171, 0.45);
+    color: #ffdad6;
+  }
+}
+
+.pov-chip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background-color: rgba(11, 15, 22, 0.78);
+  border: 1px solid rgba(183, 196, 255, 0.28);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #e4e8f0;
+
+  .material-symbols-outlined {
+    font-size: 15px;
+    color: #b7c4ff;
+  }
+
+  .pov-yours {
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background-color: #b7c4ff;
+    color: #002682;
+    font-weight: 700;
+    font-size: 10px;
+  }
+}
+
+/* ================= Optical Metrics Strip ================= */
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr);
+  gap: 10px;
+}
+
+.metric-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: #9ba3b8;
+}
+
+.metric-value {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.metric-note {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #cfd5e3;
+}
+
+/* ================= Seat & Preset Switcher ================= */
+.preview-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #a9b2c7;
+  min-width: 155px;
+}
+
+.control-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.seat-switch-pill,
+.preset-pill {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(183, 196, 255, 0.28);
+  background-color: rgba(29, 34, 46, 0.85);
+  color: #d6dceb;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+
+  &:hover {
+    border-color: #b7c4ff;
+    transform: translateY(-1px);
+  }
+
+  &--active {
+    background-color: #b7c4ff;
+    border-color: transparent;
+    color: #002682;
+  }
+}
+
+.preset-pill {
+  font-family: var(--font-body);
+  border-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.05);
+
+  &--active {
+    background-color: #6bd8cb;
+    border-color: transparent;
+    color: #003732;
+  }
+}
+
+/* ================= Footer ================= */
+.preview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: #0a0d12;
+}
+
+.preview-footnote {
+  font-size: 11.5px;
+  color: #8b93a8;
+}
+
+.preview-done-btn {
+  padding: 9px 18px;
+  border-radius: 9px;
+  border: none;
+  background-color: #b7c4ff;
+  color: #002171;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+
+  &:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+  }
+}
+
+/* ================= Responsive ================= */
+@media (max-width: 720px) {
+  .metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-card--note {
+    grid-column: span 2;
+  }
+
+  .control-label {
+    min-width: auto;
+    width: 100%;
+  }
+}

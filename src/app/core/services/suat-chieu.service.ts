@@ -7,6 +7,7 @@ import {
   CreateUpdateSuatChieuRequest,
   SuatChieuDetail,
   SuatChieuFilterParams,
+  SuatChieuSeatMap,
 } from '../models/suat-chieu.model';
 
 @Injectable({
@@ -37,6 +38,10 @@ export class SuatChieuService {
 
   getById(id: number): Observable<SuatChieuDetail> {
     return this.api.get<SuatChieuDetail>(`suat-chieu/${id}`);
+  }
+
+  getSeatMap(id: number): Observable<SuatChieuSeatMap> {
+    return this.api.get<SuatChieuSeatMap>(`suat-chieu/${id}/so-do-ghe`);
   }
 
   checkConflict(

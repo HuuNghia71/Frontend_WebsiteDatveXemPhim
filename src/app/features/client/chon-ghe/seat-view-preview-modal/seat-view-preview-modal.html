@@ -1,0 +1,186 @@
+<div
+  class="preview-backdrop"
+  [class.is-closing]="isClosing"
+  (click)="closeModal.emit()"
+>
+  <div
+    class="preview-dialog"
+    [class.is-closing]="isClosing"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="seat-preview-title"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- Header -->
+    <header class="preview-header">
+      <div class="preview-title-group">
+        <span class="preview-eyebrow">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          <span>MÔ PHỎNG GÓC NHÌN TỪ GHẾ NGỒI</span>
+        </span>
+        <h2 id="seat-preview-title">
+          @if (activeSeat(); as seat) {
+            Góc nhìn từ ghế <span class="seat-highlight">{{ seat.tenGhe }}</span>
+            <span class="seat-type-tag">{{ getSeatTypeLabel(seat.tenLoaiGhe) }}</span>
+          } @else {
+            Xem trước góc nhìn phòng chiếu
+          }
+        </h2>
+      </div>
+
+      <button
+        type="button"
+        class="preview-close-btn"
+        aria-label="Đóng xem trước"
+        (click)="closeModal.emit()"
+      >
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <!-- 3D Auditorium Perspective Viewport -->
+    <div class="preview-body">
+      <div class="theater-viewport" aria-label="Khung mô phỏng góc nhìn phòng chiếu">
+        <!-- Ambient screen light spill on walls/ceiling -->
+        <div
+          class="theater-ambient-glow"
+          [style.opacity]="metrics().screenGlowOpacity"
+          aria-hidden="true"
+        ></div>
+
+        <!-- Theater Side Acoustic Walls with subtle sconces -->
+        <div
+          class="theater-walls"
+          [style.transform]="'translate3d(' + metrics().wallShiftX + 'px, 0, 0)'"
+          aria-hidden="true"
+        >
+          <div class="wall-left">
+            <span class="wall-sconce"></span>
+            <span class="wall-sconce"></span>
+          </div>
+          <div class="wall-right">
+            <span class="wall-sconce"></span>
+            <span class="wall-sconce"></span>
+          </div>
+        </div>
+
+        <!-- Cinema Screen with Live Optical Perspective Transform -->
+        <div class="screen-stage">
+          <div class="cinema-screen-3d" [style.transform]="metrics().transform">
+            <img
+              [src]="screenSrc()"
+              [alt]="'Màn hình chiếu phim ' + showtime.tenPhim"
+              class="screen-movie-img"
+              [class.screen-movie-img--poster]="isPosterScreenFallback()"
+            />
+            <div class="screen-vignette" aria-hidden="true"></div>
+            <div class="screen-caption">
+              <span class="screen-caption-room">{{ showtime.tenPhong }}</span>
+              <strong>{{ showtime.tenPhim.toUpperCase() }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tiered Foreground Cinema Seat Silhouettes (reflects row depth!) -->
+        <div class="foreground-seats" aria-hidden="true">
+          @for (fgIdx of metrics().foregroundRows; track fgIdx) {
+            <div class="fg-row" [style.--fg]="fgIdx">
+              @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track n) {
+                <span class="fg-seat-back"></span>
+              }
+            </div>
+          }
+          <div class="floor-aisle-lights">
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <!-- Top-right Live Optical Score Badge -->
+        <div class="quality-badge" [class]="'quality-badge quality-badge--' + metrics().qualityTier">
+          <strong class="tabular-nums">{{ metrics().qualityScore }}%</strong>
+          <span>{{ metrics().qualityTitle }}</span>
+        </div>
+
+        <!-- Bottom-left Viewer POV Indicator -->
+        @if (activeSeat(); as seat) {
+          <div class="pov-chip tabular-nums">
+            <span class="material-symbols-outlined" aria-hidden="true">chair</span>
+            <span>Hàng {{ seat.hangGhe }} • Cột {{ seat.cotGhe }}</span>
+            @if (isUserSelected(seat)) {
+              <span class="pov-yours">Ghế bạn chọn</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Optical Metrics & Comfort Evaluation -->
+      <div class="metrics-strip">
+        <div class="metric-card">
+          <span class="metric-label">Khoảng cách ước tính</span>
+          <strong class="metric-value tabular-nums">{{ metrics().distanceMeters }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Góc nhìn ngang</span>
+          <strong class="metric-value tabular-nums">{{ metrics().angleLabel }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Độ phủ tầm mắt</span>
+          <strong class="metric-value tabular-nums">~{{ metrics().fovDeg }}° FOV</strong>
+        </div>
+        <div class="metric-card metric-card--note">
+          <span class="metric-label">Nhận xét vị trí</span>
+          <span class="metric-note">{{ metrics().qualityNote }}</span>
+        </div>
+      </div>
+
+      <!-- Switch Seat Inside Preview (Selected Seats + Quick Room Presets) -->
+      <div class="preview-controls">
+        @if (selectedSeats.length > 0) {
+          <div class="control-group">
+            <span class="control-label">Ghế bạn đang chọn:</span>
+            <div class="control-pills">
+              @for (s of selectedSeats; track s.gheId) {
+                <button
+                  type="button"
+                  class="seat-switch-pill"
+                  [class.seat-switch-pill--active]="activeSeat()?.gheId === s.gheId"
+                  (click)="selectPreviewSeat(s)"
+                >
+                  {{ s.tenGhe }} ({{ getSeatTypeLabel(s.tenLoaiGhe) }})
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (presetPositions().length > 0) {
+          <div class="control-group">
+            <span class="control-label">So sánh nhanh vị trí khác:</span>
+            <div class="control-pills">
+              @for (preset of presetPositions(); track preset.seat.gheId) {
+                <button
+                  type="button"
+                  class="preset-pill"
+                  [class.preset-pill--active]="activeSeat()?.gheId === preset.seat.gheId"
+                  (click)="selectPreviewSeat(preset.seat)"
+                >
+                  {{ preset.label }} ({{ preset.seat.tenGhe }})
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="preview-footer">
+      <span class="preview-footnote">
+        * Hình ảnh mô phỏng tương đối theo tỉ lệ hàng {{ soHang }} × cột {{ soCot }} của {{ showtime.tenPhong }}.
+      </span>
+      <button type="button" class="preview-done-btn" (click)="closeModal.emit()">
+        Quay lại chọn ghế
+      </button>
+    </footer>
+  </div>
+</div>

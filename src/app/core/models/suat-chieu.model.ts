@@ -54,3 +54,24 @@ export interface SuatChieuFilterParams {
   phimId?: number | null;
   trangThai?: string | null;
 }
+
+export type SeatBookingStatus = 'trong' | 'tam-giu' | 'da-dat';
+
+export interface SuatChieuSeatItem {
+  gheId: number;
+  tenGhe: string;
+  hangGhe: string;
+  cotGhe: number;
+  loaiGheId: number;
+  tenLoaiGhe: string;
+  trangThai: boolean;
+  trangThaiDat: SeatBookingStatus;
+  giaVe: number;
+}
+
+export interface SuatChieuSeatMap {
+  suatChieu: SuatChieuDetail;
+  soHang: number;
+  soCot: number;
+  ghes: SuatChieuSeatItem[];
+}
