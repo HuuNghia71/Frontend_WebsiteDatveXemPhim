@@ -71,6 +71,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
   readonly activeNavKey = signal<'home' | 'phim'>('home');
   readonly heroVisible = signal(true);
   readonly heroPlayKey = signal(0);
+  readonly fastPhimTrigger = signal(0);
   readonly activeHeroIndex = signal(0);
   readonly heroSlides = signal<HeroSlide[]>(DEFAULT_FALLBACK_SLIDES);
   private heroObserver: IntersectionObserver | null = null;
@@ -106,17 +107,22 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
     this.heroObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.15) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.08) {
             if (!this.heroVisible()) {
               this.heroPlayKey.update((k) => k + 1);
               this.heroVisible.set(true);
             }
-          } else if (!entry.isIntersecting) {
-            this.heroVisible.set(false);
+          } else if (!entry.isIntersecting || entry.intersectionRatio <= 0.02) {
+            if (this.heroVisible()) {
+              this.heroVisible.set(false);
+            }
           }
         }
       },
-      { threshold: [0, 0.15] }
+      {
+        rootMargin: '-74px 0px -20px 0px',
+        threshold: [0, 0.02, 0.08],
+      }
     );
 
     this.heroObserver.observe(heroEl);
@@ -230,7 +236,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
     this.startAutoSlide();
   }
 
-  scrollToSection(sectionId: string): void {
+  scrollToSection(sectionId: string, fastReveal = false): void {
     if (sectionId === 'home') {
       this.activeNavKey.set('home');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -238,6 +244,9 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (sectionId === 'phim') {
+      if (fastReveal) {
+        this.fastPhimTrigger.update((n) => n + 1);
+      }
       this.activeNavKey.set('phim');
       const target = document.getElementById('phim-section');
       if (target) {

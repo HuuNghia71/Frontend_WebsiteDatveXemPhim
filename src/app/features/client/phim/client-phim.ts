@@ -6,6 +6,7 @@ import {
   Input,
   OnDestroy,
   OnInit,
+  afterRenderEffect,
   computed,
   inject,
   signal,
@@ -18,6 +19,7 @@ import { TheLoai } from '../../../core/models/the-loai.model';
 import { PhimService } from '../../../core/services/phim.service';
 import { TheLoaiService } from '../../../core/services/the-loai.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
+import { MovieDetailModal } from './movie-detail-modal/movie-detail-modal';
 
 const FALLBACK_BACKDROP =
   'https://lh3.googleusercontent.com/aida/ALJJyrB8vGh4fZgERwkcGe1bb9S4nyv3K3j3cM0MGNbUhm5vBAUHVGDL7ANrncB6QMwNgOqQSxp6kHS0VtrPeHwJEwYW5CnjeSDdm5cME-6_-xWT16MYQtpLDaSW1Uwa9TXvhZzNlil3cANBC4bcOVMRFzVnt6j7NY17noPmj00WYCtLNM5KRQHyNaLDR8Wr1d0UU5I0PKYS7ZJxk_7M4DugV_52JU-2UuxGcXwHHKm9j9hfIJfmp2mrNrJaVbQ';
@@ -25,7 +27,7 @@ const FALLBACK_BACKDROP =
 @Component({
   selector: 'app-client-phim',
   standalone: true,
-  imports: [CommonModule, FormsModule, ClientTopbar],
+  imports: [CommonModule, FormsModule, ClientTopbar, MovieDetailModal],
   templateUrl: './client-phim.html',
   styleUrl: './client-phim.scss',
 })
@@ -38,15 +40,38 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   /** True when embedded inside ClientHome (hides duplicate topbar) */
   @Input() embedded = false;
 
+  /** Incremented by Hero CTA ("Xem phim" / "Đặt vé ngay") to trigger a snappier reveal */
+  @Input() set fastRevealTrigger(val: number) {
+    if (val > 0) {
+      this.pendingFastReveal = true;
+      if (this.fastPendingTimer) clearTimeout(this.fastPendingTimer);
+      this.fastPendingTimer = setTimeout(() => {
+        this.pendingFastReveal = false;
+      }, 2200);
+      if (this.stageVisible()) {
+        this.isFastReveal.set(true);
+      }
+    }
+  }
+
   /** Scroll-reveal state (bi-directional: replays when scrolling down OR up) */
   readonly stageVisible = signal(false);
   readonly stagePlayKey = signal(0);
+  readonly filterNonce = signal(0);
   readonly isManualSpotlightSwitch = signal(false);
+  readonly isStripPaging = signal(false);
+  readonly isFilterRefresh = signal(false);
+  readonly isFastReveal = signal(false);
 
-  readonly catalogVisible = signal(false);
-  readonly catalogPlayKey = signal(0);
+  /** 3D Card-flip animation state when clicking a poster in ĐANG MỞ BÁN & SẮP CHIẾU */
+  readonly flippingMovieId = signal<number | null>(null);
+  private flipTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingFastReveal = false;
+  private fastPendingTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private intersectionObserver: IntersectionObserver | null = null;
+  private stageObserver: IntersectionObserver | null = null;
+  private itemObserver: IntersectionObserver | null = null;
+  private readonly observedItems = new WeakSet<Element>();
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -71,9 +96,13 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   readonly detailMovie = signal<Phim | null>(null);
   readonly detailSchedule = signal<PhimSuatChieuTheoNgay | null>(null);
   readonly isLoadingDetailSchedule = signal(false);
+  readonly isDetailClosing = signal(false);
+  private detailCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly trailerMovie = signal<Phim | null>(null);
   readonly trailerEmbedUrl = signal<SafeResourceUrl | null>(null);
+  readonly isTrailerClosing = signal(false);
+  private trailerCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Toast notice (e.g. when clicking Đặt ngay for upcoming flow)
   readonly toastMessage = signal('');
@@ -150,6 +179,16 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     this.filteredMovies().filter((m) => m.trangThai.toLowerCase() === 'sap chieu')
   );
 
+  constructor() {
+    afterRenderEffect(() => {
+      // Runs guaranteed AFTER Angular commits updated DOM on load or genre/search filter
+      this.isLoading();
+      this.filteredMovies();
+      this.filterNonce();
+      this.observeScrollItems();
+    });
+  }
+
   ngOnInit(): void {
     if (!this.embedded) {
       this.stageVisible.set(true);
@@ -160,45 +199,89 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     if (typeof IntersectionObserver === 'undefined') {
       this.stageVisible.set(true);
-      this.catalogVisible.set(true);
+      const host = this.hostEl.nativeElement as HTMLElement;
+      host.querySelectorAll('[data-scroll-reveal]').forEach((el) => el.classList.add('is-in-view'));
       return;
     }
 
-    this.intersectionObserver = new IntersectionObserver(
+    const host = this.hostEl.nativeElement as HTMLElement;
+
+    // 1. Observe full Phim Stage (replays sequentially top -> bottom on scroll down OR scroll up)
+    this.stageObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const target = entry.target as HTMLElement;
-          const kind = target.dataset['reveal'];
-
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
-            if (kind === 'stage' && !this.stageVisible()) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.08) {
+            if (!this.stageVisible()) {
               this.isManualSpotlightSwitch.set(false);
+              this.isStripPaging.set(false);
+              this.isFilterRefresh.set(false);
+              this.isFastReveal.set(this.pendingFastReveal);
+              this.pendingFastReveal = false;
               this.stagePlayKey.update((k) => k + 1);
               this.stageVisible.set(true);
-            } else if (kind === 'catalog' && !this.catalogVisible()) {
-              this.catalogPlayKey.update((k) => k + 1);
-              this.catalogVisible.set(true);
             }
-          } else if (!entry.isIntersecting) {
-            if (kind === 'stage') {
+          } else if (!entry.isIntersecting || entry.intersectionRatio <= 0.02) {
+            if (this.stageVisible()) {
               this.stageVisible.set(false);
+              this.isFastReveal.set(false);
               this.isManualSpotlightSwitch.set(false);
-            } else if (kind === 'catalog') {
-              this.catalogVisible.set(false);
+              this.isStripPaging.set(false);
+              this.isFilterRefresh.set(false);
             }
           }
         }
       },
-      { threshold: [0, 0.1] }
+      {
+        rootMargin: '-74px 0px -24px 0px',
+        threshold: [0, 0.02, 0.08],
+      }
     );
 
+    const stageNode = host.querySelector('[data-reveal="stage"]');
+    if (stageNode) {
+      this.stageObserver.observe(stageNode);
+    }
+
+    // 2. Observe individual catalog headers, movie cards & footer for bi-directional repeatable reveals
+    this.itemObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          if (entry.isIntersecting) {
+            el.classList.add('is-in-view');
+          } else {
+            el.classList.remove('is-in-view');
+          }
+        }
+      },
+      {
+        rootMargin: '-74px 0px -24px 0px',
+        threshold: 0,
+      }
+    );
+
+    this.observeScrollItems();
+  }
+
+  private observeScrollItems(): void {
+    if (!this.itemObserver) return;
     const host = this.hostEl.nativeElement as HTMLElement;
-    const nodes = host.querySelectorAll('[data-reveal]');
-    nodes.forEach((node) => this.intersectionObserver?.observe(node));
+    const nodes = host.querySelectorAll('[data-scroll-reveal]');
+    nodes.forEach((node) => {
+      if (!this.observedItems.has(node)) {
+        this.observedItems.add(node);
+        this.itemObserver?.observe(node);
+      }
+    });
   }
 
   ngOnDestroy(): void {
-    this.intersectionObserver?.disconnect();
+    this.stageObserver?.disconnect();
+    this.itemObserver?.disconnect();
+    if (this.flipTimer) clearTimeout(this.flipTimer);
+    if (this.fastPendingTimer) clearTimeout(this.fastPendingTimer);
+    if (this.detailCloseTimer) clearTimeout(this.detailCloseTimer);
+    if (this.trailerCloseTimer) clearTimeout(this.trailerCloseTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 
@@ -230,13 +313,36 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
 
   selectSpotlight(globalIndex: number): void {
     this.isManualSpotlightSwitch.set(true);
+    this.isFastReveal.set(false);
     this.spotlightIndex.set(globalIndex);
+
+    const movie = this.spotlightSource()[globalIndex];
+    if (movie) {
+      this.triggerCardFlip(movie.phimId);
+    }
+  }
+
+  private triggerCardFlip(movieId: number): void {
+    if (this.flipTimer) clearTimeout(this.flipTimer);
+    this.flippingMovieId.set(null);
+    if (typeof requestAnimationFrame !== 'undefined') {
+      requestAnimationFrame(() => {
+        this.flippingMovieId.set(movieId);
+        this.flipTimer = setTimeout(() => {
+          this.flippingMovieId.set(null);
+        }, 900);
+      });
+    } else {
+      this.flippingMovieId.set(movieId);
+    }
   }
 
   prevStripPage(): void {
     const totalPages = this.totalStripPages();
     if (totalPages <= 1) return;
     this.isManualSpotlightSwitch.set(true);
+    this.isFilterRefresh.set(false);
+    this.isStripPaging.set(true);
     const prevPage = (this.safeStripPage() - 1 + totalPages) % totalPages;
     this.stripPage.set(prevPage);
     this.spotlightIndex.set(prevPage * this.stripPageSize);
@@ -246,6 +352,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     const totalPages = this.totalStripPages();
     if (totalPages <= 1) return;
     this.isManualSpotlightSwitch.set(true);
+    this.isFilterRefresh.set(false);
+    this.isStripPaging.set(true);
     const nextPage = (this.safeStripPage() + 1) % totalPages;
     this.stripPage.set(nextPage);
     this.spotlightIndex.set(nextPage * this.stripPageSize);
@@ -253,29 +361,37 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
 
   // ==================== FILTER CONTROLS ====================
 
-  onSearchChange(value: string): void {
-    this.searchQuery.set(value);
+  private triggerFilterRefresh(): void {
+    this.isFastReveal.set(false);
+    this.isStripPaging.set(false);
+    this.isManualSpotlightSwitch.set(true);
+    this.isFilterRefresh.set(true);
     this.stripPage.set(0);
     this.spotlightIndex.set(0);
+    this.filterNonce.update((n) => n + 1);
+  }
+
+  onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.triggerFilterRefresh();
   }
 
   clearSearch(): void {
+    if (!this.searchQuery()) return;
     this.searchQuery.set('');
-    this.stripPage.set(0);
-    this.spotlightIndex.set(0);
+    this.triggerFilterRefresh();
   }
 
   selectGenre(genreId: number | 'all'): void {
+    if (this.selectedGenreId() === genreId) return;
     this.selectedGenreId.set(genreId);
-    this.stripPage.set(0);
-    this.spotlightIndex.set(0);
+    this.triggerFilterRefresh();
   }
 
   resetFilters(): void {
     this.selectedGenreId.set('all');
     this.searchQuery.set('');
-    this.stripPage.set(0);
-    this.spotlightIndex.set(0);
+    this.triggerFilterRefresh();
   }
 
   // ==================== DETAIL, TRAILER & BOOKING ====================
@@ -284,6 +400,11 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     if (event) {
       event.stopPropagation();
     }
+    if (this.detailCloseTimer) {
+      clearTimeout(this.detailCloseTimer);
+      this.detailCloseTimer = null;
+    }
+    this.isDetailClosing.set(false);
     this.detailMovie.set(movie);
     this.detailSchedule.set(null);
     this.isLoadingDetailSchedule.set(true);
@@ -298,14 +419,26 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   }
 
   closeDetailModal(): void {
-    this.detailMovie.set(null);
-    this.detailSchedule.set(null);
+    if (!this.detailMovie() || this.isDetailClosing()) return;
+    this.isDetailClosing.set(true);
+    if (this.detailCloseTimer) clearTimeout(this.detailCloseTimer);
+    this.detailCloseTimer = setTimeout(() => {
+      this.detailMovie.set(null);
+      this.detailSchedule.set(null);
+      this.isDetailClosing.set(false);
+      this.detailCloseTimer = null;
+    }, 230);
   }
 
   openTrailerModal(movie: Phim, event?: Event): void {
     if (event) {
       event.stopPropagation();
     }
+    if (this.trailerCloseTimer) {
+      clearTimeout(this.trailerCloseTimer);
+      this.trailerCloseTimer = null;
+    }
+    this.isTrailerClosing.set(false);
     this.trailerMovie.set(movie);
     const embedUrl = this.buildYoutubeEmbedUrl(movie.trailer);
     this.trailerEmbedUrl.set(
@@ -314,20 +447,28 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   }
 
   closeTrailerModal(): void {
-    this.trailerMovie.set(null);
-    this.trailerEmbedUrl.set(null);
+    if (!this.trailerMovie() || this.isTrailerClosing()) return;
+    this.isTrailerClosing.set(true);
+    if (this.trailerCloseTimer) clearTimeout(this.trailerCloseTimer);
+    this.trailerCloseTimer = setTimeout(() => {
+      this.trailerMovie.set(null);
+      this.trailerEmbedUrl.set(null);
+      this.isTrailerClosing.set(false);
+      this.trailerCloseTimer = null;
+    }, 230);
   }
 
   onBookNow(movie: Phim, event?: Event): void {
     if (event) {
       event.stopPropagation();
     }
+    const alreadyOpen = this.detailMovie()?.phimId === movie.phimId && !this.isDetailClosing();
     if (movie.trangThai.toLowerCase() === 'sap chieu') {
-      this.openDetailModal(movie);
+      if (!alreadyOpen) this.openDetailModal(movie);
       this.showToast(`"${movie.tenPhim}" dự kiến khởi chiếu ${this.formatDateVN(movie.ngayKhoiChieu)}.`);
       return;
     }
-    this.openDetailModal(movie);
+    if (!alreadyOpen) this.openDetailModal(movie);
     this.showToast(`Đang mở lịch chiếu để đặt vé phim "${movie.tenPhim}".`);
   }
 

@@ -9,7 +9,10 @@
     class="phim-full-stage"
     data-reveal="stage"
     [class.is-revealed]="stageVisible()"
+    [class.is-fast-reveal]="isFastReveal()"
     [class.is-manual-switch]="isManualSpotlightSwitch()"
+    [class.is-strip-paging]="isStripPaging()"
+    [class.is-filter-refresh]="isFilterRefresh()"
   >
     <!-- 1. KHÁM PHÁ KHO PHIM (Đặt trên cùng, ngay dưới thanh Topbar) -->
     <section class="discover-bar-section" aria-label="Tìm kiếm và chọn thể loại phim">
@@ -101,7 +104,7 @@
 
       <div class="spotlight-container">
         <!-- Spotlight Details (re-animates sequentially top -> bottom) -->
-        @for (spot of [activeSpot]; track spot.phimId + '-' + stagePlayKey()) {
+        @for (spot of [activeSpot]; track spot.phimId + '-' + stagePlayKey() + '-' + filterNonce()) {
           <div class="spotlight-details">
             <div class="spotlight-badges">
               <span class="spot-date-badge tabular-nums">
@@ -183,8 +186,8 @@
             </div>
           </div>
 
-          <!-- Poster Strip Cards: Wave staggered entrance on scroll reveal & page change -->
-          @for (pageKey of [safeStripPage() + '-' + stagePlayKey()]; track pageKey) {
+          <!-- Poster Strip Cards: Wave staggered entrance on scroll reveal, filter & page change -->
+          @for (pageKey of [safeStripPage() + '-' + stagePlayKey() + '-' + filterNonce()]; track pageKey) {
             <div class="spotlight-strip">
               @for (entry of stripWindow().items; track entry.movie.phimId; let i = $index) {
                 @let isActive = entry.globalIndex === spotlightIndex();
@@ -197,41 +200,46 @@
                   (click)="selectSpotlight(entry.globalIndex)"
                   (keydown.enter)="selectSpotlight(entry.globalIndex)"
                 >
-                  @if (entry.movie.poster) {
-                    <img
-                      [src]="entry.movie.poster"
-                      [alt]="entry.movie.tenPhim"
-                      class="strip-card-img"
-                      loading="lazy"
-                    />
-                  } @else {
-                    <div class="strip-card-fallback">
-                      <span class="material-symbols-outlined">movie</span>
-                    </div>
-                  }
-                  <div class="strip-card-vignette" aria-hidden="true"></div>
-
-                  <!-- Top-left: Number -->
-                  <span class="strip-num tabular-nums">{{ formatIndex(entry.globalIndex) }}</span>
-
-                  <!-- Top-right: Status Badge (Đang chiếu / Sắp chiếu) -->
-                  <span
-                    class="strip-status-badge"
-                    [class.strip-status-badge--now]="isNowShowing(entry.movie)"
-                    [class.strip-status-badge--soon]="!isNowShowing(entry.movie)"
+                  <div
+                    class="strip-card-inner"
+                    [class.is-card-flipping]="flippingMovieId() === entry.movie.phimId"
                   >
-                    {{ isNowShowing(entry.movie) ? 'Đang chiếu' : 'Sắp chiếu' }}
-                  </span>
+                    @if (entry.movie.poster) {
+                      <img
+                        [src]="entry.movie.poster"
+                        [alt]="entry.movie.tenPhim"
+                        class="strip-card-img"
+                        loading="lazy"
+                      />
+                    } @else {
+                      <div class="strip-card-fallback">
+                        <span class="material-symbols-outlined">movie</span>
+                      </div>
+                    }
+                    <div class="strip-card-vignette" aria-hidden="true"></div>
 
-                  <!-- Bottom: Xem chi tiết button -->
-                  <button
-                    type="button"
-                    class="strip-detail-btn"
-                    [class.strip-detail-btn--active]="isActive"
-                    (click)="openDetailModal(entry.movie, $event)"
-                  >
-                    Xem chi tiết
-                  </button>
+                    <!-- Top-left: Number -->
+                    <span class="strip-num tabular-nums">{{ formatIndex(entry.globalIndex) }}</span>
+
+                    <!-- Top-right: Status Badge (Đang chiếu / Sắp chiếu) -->
+                    <span
+                      class="strip-status-badge"
+                      [class.strip-status-badge--now]="isNowShowing(entry.movie)"
+                      [class.strip-status-badge--soon]="!isNowShowing(entry.movie)"
+                    >
+                      {{ isNowShowing(entry.movie) ? 'Đang chiếu' : 'Sắp chiếu' }}
+                    </span>
+
+                    <!-- Bottom: Xem chi tiết button -->
+                    <button
+                      type="button"
+                      class="strip-detail-btn"
+                      [class.strip-detail-btn--active]="isActive"
+                      (click)="openDetailModal(entry.movie, $event)"
+                    >
+                      Xem chi tiết
+                    </button>
+                  </div>
                 </div>
               }
             </div>
@@ -248,12 +256,7 @@
   </div>
 
   <!-- 3. DANH SÁCH PHIM ĐANG CHIẾU & SẮP CHIẾU -->
-  <main
-    id="danh-sach-phim"
-    class="catalog-main"
-    data-reveal="catalog"
-    [class.is-revealed]="catalogVisible()"
-  >
+  <main id="danh-sach-phim" class="catalog-main">
     @if (isLoading()) {
       <div class="empty-catalog-box">
         <span class="material-symbols-outlined spin">progress_activity</span>
@@ -269,10 +272,10 @@
         </button>
       </div>
     } @else {
-      @for (cKey of [catalogPlayKey()]; track cKey) {
+      @for (fKey of [filterNonce()]; track fKey) {
       <!-- Danh sách phim đang chiếu -->
       <section id="phim-dang-chieu" class="movie-group-section" aria-label="Danh sách phim đang chiếu">
-        <div class="group-header">
+        <div class="group-header" data-scroll-reveal>
           <h3>Danh sách phim đang chiếu</h3>
           <span class="group-pill group-pill--now tabular-nums">
             {{ nowShowingMovies().length }} phim đang chiếu
@@ -284,7 +287,7 @@
         } @else {
           <div class="movies-grid">
             @for (m of nowShowingMovies(); track m.phimId; let idx = $index) {
-              <article class="movie-card" [style.--i]="idx">
+              <article class="movie-card" data-scroll-reveal [style.--col]="idx % 4">
                 <div class="movie-card-top">
                   <div
                     class="movie-poster-wrap"
@@ -350,7 +353,7 @@
 
       <!-- Danh sách phim sắp chiếu -->
       <section id="phim-sap-chieu" class="movie-group-section" aria-label="Danh sách phim sắp chiếu">
-        <div class="group-header">
+        <div class="group-header" data-scroll-reveal>
           <h3>Danh sách phim sắp chiếu</h3>
           <span class="group-pill group-pill--soon tabular-nums">
             {{ comingSoonMovies().length }} phim sắp chiếu
@@ -362,7 +365,7 @@
         } @else {
           <div class="movies-grid">
             @for (m of comingSoonMovies(); track m.phimId; let idx = $index) {
-              <article class="movie-card" [style.--i]="idx">
+              <article class="movie-card" data-scroll-reveal [style.--col]="idx % 4">
                 <div class="movie-card-top">
                   <div
                     class="movie-poster-wrap"
@@ -430,7 +433,7 @@
   </main>
 
   <!-- Footer -->
-  <footer class="client-footer">
+  <footer class="client-footer" data-scroll-reveal>
     <div class="footer-inner">
       <div class="footer-brand">
         @if (!logoFailed()) {
@@ -445,111 +448,25 @@
   </footer>
 </div>
 
-<!-- Movie Detail Modal -->
+<!-- Cinema Movie Detail Modal -->
 @if (detailMovie(); as m) {
-  <div class="modal-backdrop" (click)="closeDetailModal()">
-    <div
-      class="modal-dialog modal-dialog--detail"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="detail-modal-title"
-      (click)="$event.stopPropagation()"
-    >
-      <header class="modal-header">
-        <h2 id="detail-modal-title">{{ m.tenPhim }}</h2>
-        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeDetailModal()">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </header>
-
-      <div class="detail-body">
-        <div class="detail-poster">
-          @if (m.poster) {
-            <img [src]="m.poster" [alt]="m.tenPhim" />
-          } @else {
-            <div class="movie-poster-fallback">
-              <span class="material-symbols-outlined">movie</span>
-            </div>
-          }
-        </div>
-
-        <div class="detail-info">
-          <div class="detail-pills">
-            <span
-              class="detail-status-pill"
-              [class.detail-status-pill--now]="isNowShowing(m)"
-              [class.detail-status-pill--soon]="!isNowShowing(m)"
-            >
-              {{ isNowShowing(m) ? 'Đang chiếu' : 'Sắp chiếu' }}
-            </span>
-            <span class="detail-age-pill">{{ formatAge(m.gioiHanDoTuoi) }}</span>
-            <span class="detail-rating-pill tabular-nums">
-              ★ {{ formatRating(m) }} ({{ m.soLuotDanhGia }} đánh giá)
-            </span>
-          </div>
-
-          <p class="detail-meta tabular-nums">
-            {{ formatGenres(m) }} • {{ m.thoiLuong }} phút • Khởi chiếu {{ formatDateVN(m.ngayKhoiChieu) }}
-          </p>
-
-          <p class="detail-line">
-            <strong>Ngôn ngữ:</strong> {{ m.ngonNgu || 'Đang cập nhật' }}
-          </p>
-          @if (m.daoDien) {
-            <p class="detail-line"><strong>Đạo diễn:</strong> {{ m.daoDien }}</p>
-          }
-          @if (m.dienVien) {
-            <p class="detail-line"><strong>Diễn viên:</strong> {{ m.dienVien }}</p>
-          }
-
-          <p class="detail-desc">
-            {{ m.moTa || 'Chưa có mô tả chi tiết cho phim này.' }}
-          </p>
-
-          <!-- Real Showtimes Preview for Today -->
-          <div class="detail-schedule-box">
-            <span class="detail-schedule-title">
-              Suất chiếu ngày {{ formatDateVN(detailSchedule()?.ngayChieu ?? null) }}
-            </span>
-            @if (isLoadingDetailSchedule()) {
-              <span class="detail-schedule-hint">Đang tải suất chiếu...</span>
-            } @else if (detailSchedule() && detailSchedule()!.phongChieus.length > 0) {
-              <div class="detail-slots-list">
-                @for (room of detailSchedule()!.phongChieus; track room.phongChieuId) {
-                  @for (slot of room.suatChieus; track slot.suatChieuId) {
-                    <span class="detail-slot-chip tabular-nums">
-                      {{ formatTimeHHMM(slot.thoiGianBatDau) }} • {{ room.tenPhong }}
-                    </span>
-                  }
-                }
-              </div>
-            } @else {
-              <span class="detail-schedule-hint">Chưa có suất chiếu mở bán trong ngày này.</span>
-            }
-          </div>
-        </div>
-      </div>
-
-      <footer class="modal-footer">
-        <button type="button" class="modal-btn-secondary" (click)="closeDetailModal()">Đóng</button>
-        <button type="button" class="modal-btn-secondary" (click)="openTrailerModal(m)">
-          <span class="material-symbols-outlined icon-filled">play_arrow</span>
-          <span>Xem trailer</span>
-        </button>
-        <button type="button" class="modal-btn-primary" (click)="onBookNow(m)">
-          <span class="material-symbols-outlined">confirmation_number</span>
-          <span>Đặt ngay</span>
-        </button>
-      </footer>
-    </div>
-  </div>
+  <app-movie-detail-modal
+    [movie]="m"
+    [schedule]="detailSchedule()"
+    [isLoadingSchedule]="isLoadingDetailSchedule()"
+    [isClosing]="isDetailClosing()"
+    (closeModal)="closeDetailModal()"
+    (watchTrailer)="openTrailerModal($event)"
+    (bookNow)="onBookNow($event)"
+  />
 }
 
 <!-- Trailer Modal -->
 @if (trailerMovie(); as tm) {
-  <div class="modal-backdrop" (click)="closeTrailerModal()">
+  <div class="modal-backdrop" [class.is-closing]="isTrailerClosing()" (click)="closeTrailerModal()">
     <div
       class="modal-dialog modal-dialog--trailer"
+      [class.is-closing]="isTrailerClosing()"
       role="dialog"
       aria-modal="true"
       aria-labelledby="trailer-modal-title"

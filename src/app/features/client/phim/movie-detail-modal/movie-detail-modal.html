@@ -1,0 +1,199 @@
+<div
+  class="cinema-backdrop"
+  [class.is-closing]="isClosing"
+  (click)="closeModal.emit()"
+>
+  <div
+    class="cinema-dialog"
+    [class.is-closing]="isClosing"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- Top Projector Beam + Ambient Backdrop behind top showcase (never clips poster) -->
+    <div class="cinema-projector-beam" aria-hidden="true"></div>
+    <div class="cinema-ambient-bg" aria-hidden="true">
+      <img
+        [src]="getBackdropUrl(movie)"
+        alt=""
+        class="cinema-ambient-img"
+        [class.cinema-ambient-img--poster-fallback]="isUsingPosterFallback(movie)"
+      />
+      <div class="cinema-ambient-fade"></div>
+    </div>
+
+    <!-- Top Header Strip -->
+    <header class="cinema-top-bar">
+      <div class="cinema-brand-badges">
+        <span class="cinema-premiere-tag">
+          <span class="premiere-dot" aria-hidden="true"></span>
+          <span>AURA CINEMA</span>
+        </span>
+        <span
+          class="cinema-status-badge"
+          [class.cinema-status-badge--now]="isNowShowing(movie)"
+          [class.cinema-status-badge--soon]="!isNowShowing(movie)"
+        >
+          {{ isNowShowing(movie) ? 'Đang chiếu tại rạp' : 'Sắp khởi chiếu' }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        class="cinema-close-btn"
+        aria-label="Đóng khung chi tiết"
+        (click)="closeModal.emit()"
+      >
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <!-- Scrollable Cinema Content -->
+    <div class="cinema-body">
+      <div class="cinema-layout">
+        <!-- Left: Full 2:3 Poster (100% unclipped) + Rating -->
+        <div class="cinema-poster-col">
+          <div
+            class="cinema-poster-frame"
+            role="button"
+            tabindex="0"
+            title="Xem trailer phim"
+            (click)="watchTrailer.emit(movie)"
+            (keydown.enter)="watchTrailer.emit(movie)"
+          >
+            @if (movie.poster) {
+              <img [src]="movie.poster" [alt]="'Poster ' + movie.tenPhim" />
+            } @else {
+              <div class="cinema-poster-fallback">
+                <span class="material-symbols-outlined">movie</span>
+              </div>
+            }
+
+            <span class="poster-age-tag">{{ formatAge(movie.gioiHanDoTuoi) }}</span>
+
+            <div class="poster-play-overlay" aria-hidden="true">
+              <span class="poster-play-circle">
+                <span class="material-symbols-outlined icon-filled">play_arrow</span>
+              </span>
+              <span class="poster-play-text">Xem trailer</span>
+            </div>
+          </div>
+
+          <div class="cinema-rating-card tabular-nums">
+            <span class="material-symbols-outlined icon-filled star-icon" aria-hidden="true">star</span>
+            <div class="rating-text">
+              <strong>{{ formatRating(movie) }}</strong>
+              <span>{{ movie.soLuotDanhGia }} đánh giá</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Theatrical Title, Specs, Credits & Synopsis -->
+        <div class="cinema-info-col">
+          <h2 id="detail-modal-title" class="cinema-title">{{ movie.tenPhim }}</h2>
+
+          <div class="cinema-specs tabular-nums">
+            <span class="spec-chip spec-chip--age">{{ formatAge(movie.gioiHanDoTuoi) }}</span>
+            <span class="spec-chip">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>{{ movie.thoiLuong }} phút</span>
+            </span>
+            <span class="spec-chip">
+              <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+              <span>{{ formatDateVN(movie.ngayKhoiChieu) }}</span>
+            </span>
+            @for (tl of movie.theLoais; track tl.theLoaiId) {
+              <span class="genre-pill">{{ tl.tenTheLoai }}</span>
+            }
+          </div>
+
+          <div class="cinema-lang-pill">
+            <span class="material-symbols-outlined" aria-hidden="true">translate</span>
+            <span class="lang-k">Ngôn ngữ:</span>
+            <strong class="lang-v">{{ movie.ngonNgu || 'Đang cập nhật' }}</strong>
+          </div>
+
+          @if (movie.daoDien || movie.dienVien) {
+            <div class="cinema-credits">
+              @if (movie.daoDien) {
+                <div class="credit-row">
+                  <span class="credit-label">Đạo diễn</span>
+                  <span class="credit-val">{{ movie.daoDien }}</span>
+                </div>
+              }
+              @if (movie.dienVien) {
+                <div class="credit-row">
+                  <span class="credit-label">Diễn viên</span>
+                  <span class="credit-val">{{ movie.dienVien }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="cinema-synopsis">
+            <span class="synopsis-label">NỘI DUNG PHIM</span>
+            <p>{{ movie.moTa || 'Chưa có mô tả chi tiết cho tác phẩm này.' }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ticket-Stub Showtimes Board -->
+      <section class="cinema-ticket-board" aria-label="Lịch chiếu trong ngày">
+        <div class="ticket-board-head">
+          <div class="ticket-board-title">
+            <span class="material-symbols-outlined" aria-hidden="true">local_activity</span>
+            <span>SUẤT CHIẾU NGÀY {{ formatDateVN(schedule?.ngayChieu ?? null) }}</span>
+          </div>
+          <span class="ticket-board-screen">MÀN ẢNH RỘNG • ÂM THANH VÒM</span>
+        </div>
+
+        @if (isLoadingSchedule) {
+          <div class="ticket-board-empty">
+            <span class="material-symbols-outlined spin">progress_activity</span>
+            <span>Đang tải lịch chiếu từ rạp...</span>
+          </div>
+        } @else if (schedule && schedule.phongChieus.length > 0) {
+          <div class="ticket-slots-grid">
+            @for (room of schedule.phongChieus; track room.phongChieuId) {
+              @for (slot of room.suatChieus; track slot.suatChieuId) {
+                <button
+                  type="button"
+                  class="ticket-slot-btn tabular-nums"
+                  (click)="bookNow.emit(movie)"
+                >
+                  <strong class="slot-time">{{ formatTimeHHMM(slot.thoiGianBatDau) }}</strong>
+                  <span class="slot-room">{{ room.tenPhong }}</span>
+                </button>
+              }
+            }
+          </div>
+        } @else {
+          <div class="ticket-board-empty">
+            <span class="material-symbols-outlined">event_busy</span>
+            <span>Chưa có suất chiếu mở bán trong ngày này.</span>
+          </div>
+        }
+      </section>
+    </div>
+
+    <!-- Cinema Action Footer -->
+    <footer class="cinema-footer">
+      <button type="button" class="btn-ghost" (click)="closeModal.emit()">
+        Đóng
+      </button>
+
+      <div class="cinema-footer-right">
+        <button type="button" class="btn-trailer" (click)="watchTrailer.emit(movie)">
+          <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+          <span>Xem trailer</span>
+        </button>
+
+        <button type="button" class="btn-book" (click)="bookNow.emit(movie)">
+          <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+          <span>Đặt vé ngay</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>

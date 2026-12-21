@@ -42,14 +42,14 @@
         }
 
         <div class="hero-cta-group">
-          <button type="button" class="cta-primary" (click)="scrollToSection('phim')">
+          <button type="button" class="cta-primary" (click)="scrollToSection('phim', true)">
             <span>Đặt vé ngay</span>
             <span class="cta-primary-icon" aria-hidden="true">
               <span class="material-symbols-outlined">arrow_forward</span>
             </span>
           </button>
 
-          <button type="button" class="cta-secondary" (click)="scrollToSection('phim')">
+          <button type="button" class="cta-secondary" (click)="scrollToSection('phim', true)">
             <span>Xem phim</span>
             <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
           </button>
@@ -105,6 +105,6 @@
 
   <!-- Phần Phim nhúng trực tiếp ngay bên dưới Hero để cuộn mượt không tải lại -->
   <div id="phim-section" class="embedded-phim-anchor">
-    <app-client-phim [embedded]="true" />
+    <app-client-phim [embedded]="true" [fastRevealTrigger]="fastPhimTrigger()" />
   </div>
 </div>
