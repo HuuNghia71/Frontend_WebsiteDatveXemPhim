@@ -1,0 +1,237 @@
+<div class="sim-shell">
+  <!-- Shared Topbar -->
+  <app-client-topbar activeKey="phim" />
+
+  <!-- Main Full-Screen Real 3D WebGL Seat View Simulator -->
+  <main class="sim-main">
+    @if (isLoading()) {
+      <div class="sim-state-box">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang dựng phòng chiếu 3D WebGL theo kích thước thực tế...</span>
+      </div>
+    } @else if (errorMessage() || !showtime() || !activeSeat()) {
+      <div class="sim-state-box">
+        <span class="material-symbols-outlined">3d_rotation</span>
+        <h2>{{ errorMessage() || 'Không thể tải mô phỏng góc nhìn 3D' }}</h2>
+        <p>Vui lòng quay lại sơ đồ ghế để chọn suất chiếu hợp lệ.</p>
+        <a routerLink="/phim" class="sim-fallback-btn">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Về danh sách phim</span>
+        </a>
+      </div>
+    } @else if (showtime(); as s) {
+      @let seat = activeSeat()!;
+      <section
+        class="auditorium-viewport"
+        [class.is-ready]="stageReady()"
+        aria-label="Mô phỏng góc nhìn 3D Three.js từ vị trí ghế ngồi"
+        (mousemove)="onViewportMouseMove($event)"
+        (mouseleave)="onViewportMouseLeave()"
+      >
+        <!-- Real Three.js WebGL + CSS3D Auditorium Canvas (Trailer projects directly onto 3D cinema screen!) -->
+        <div #webglHost class="webgl-host" aria-hidden="true"></div>
+
+        <!-- TOP HUD BAR -->
+        <div class="hud-top anim-hud-top">
+          <div class="hud-top-left">
+            <button
+              type="button"
+              class="hud-back-btn"
+              aria-label="Quay lại sơ đồ chọn ghế"
+              title="Quay lại sơ đồ chọn ghế"
+              (click)="goBackToSeatMap()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+
+            <div class="hud-view-badge">
+              <span class="hud-dot" aria-hidden="true"></span>
+              <span>Góc nhìn 3D từ {{ seat.tenGhe }}</span>
+            </div>
+
+            <!-- Quick Seat Switcher Pills -->
+            <div class="preset-pill-bar" role="group" aria-label="Chuyển nhanh vị trí ghế">
+              @for (p of quickPresetSeats(); track p.gheId) {
+                <button
+                  type="button"
+                  class="preset-btn tabular-nums"
+                  [class.preset-btn--active]="p.gheId === seat.gheId"
+                  [class.preset-btn--picked]="isSeatInSelection(p.gheId) && p.gheId !== seat.gheId"
+                  (click)="selectViewSeat(p)"
+                >
+                  {{ p.tenGhe }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="hud-top-right">
+            <span class="mouse-hint-pill" aria-hidden="true">
+              <span class="material-symbols-outlined">3d_rotation</span>
+              <span>Di chuột để quay đầu nhìn 3D</span>
+            </span>
+
+            <!-- Switch 3D Cinema Screen between Backdrop & Live YouTube Trailer -->
+            <div class="screen-mode-bar" role="group" aria-label="Chế độ hiển thị màn hình chiếu">
+              <button
+                type="button"
+                class="screen-mode-btn"
+                [class.screen-mode-btn--active]="screenMode() === 'backdrop'"
+                (click)="setScreenMode('backdrop')"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">image</span>
+                <span>Ảnh nền</span>
+              </button>
+              <button
+                type="button"
+                class="screen-mode-btn"
+                [class.screen-mode-btn--active]="screenMode() === 'trailer'"
+                (click)="setScreenMode('trailer')"
+              >
+                <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+                <span>Xem trailer</span>
+              </button>
+            </div>
+
+            @if (screenMode() === 'trailer') {
+              <button
+                type="button"
+                class="hud-sound-btn"
+                [class.hud-sound-btn--on]="isTrailerSoundOn()"
+                (click)="toggleTrailerSound()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">
+                  {{ isTrailerSoundOn() ? 'volume_up' : 'volume_off' }}
+                </span>
+                <span>Âm thanh: {{ isTrailerSoundOn() ? 'Bật' : 'Tắt' }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- BOTTOM-LEFT FLOATING TELEMETRY & INTERACTIVE MINI-MAP CARD -->
+        <div class="hud-bottom anim-hud-bottom">
+          <div class="telemetry-card">
+            <!-- Header: Seat Title + Interactive Mini Auditorium Map -->
+            <div class="telemetry-head">
+              <div class="telemetry-titles">
+                <div class="eyebrow-row">
+                  <span class="telemetry-eyebrow">GÓC NHÌN 3D THỰC TẾ</span>
+                  <span class="quality-pill tabular-nums">
+                    {{ telemetry().qualityScore }}% • {{ telemetry().qualityLabel }}
+                  </span>
+                </div>
+                <h1 class="telemetry-seat-title">{{ formatSeatHeading(seat) }}</h1>
+                <p class="telemetry-subtitle">
+                  {{ s.tenPhong }} • {{ getSeatTypeFullLabel(seat.tenLoaiGhe) }} • Màn {{ telemetry().screenSizeLabel }}
+                </p>
+              </div>
+
+              <!-- Clickable Mini Auditorium Map (Flies 3D camera straight to any seat!) -->
+              <div class="mini-map" aria-label="Sơ đồ thu nhỏ vị trí ghế — bấm chấm để bay camera tới ghế đó">
+                <div class="mini-map-screen" aria-hidden="true"></div>
+                <div class="mini-map-rows">
+                  @for (mRow of miniMapRows(); track mRow.rowLabel) {
+                    <div class="mini-map-row">
+                      @for (cell of mRow.cells; track $index) {
+                        @if (cell) {
+                          <button
+                            type="button"
+                            class="mini-dot"
+                            [class.mini-dot--active]="cell.gheId === seat.gheId"
+                            [class.mini-dot--picked]="isSeatInSelection(cell.gheId) && cell.gheId !== seat.gheId"
+                            [class.mini-dot--taken]="cell.trangThaiDat !== 'trong'"
+                            [title]="'Bay camera 3D tới ghế ' + cell.tenGhe"
+                            [attr.aria-label]="'Xem góc nhìn 3D từ ghế ' + cell.tenGhe"
+                            (click)="selectViewSeat(cell)"
+                          ></button>
+                        } @else {
+                          <span class="mini-gap" aria-hidden="true"></span>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Column Real 3D Optical Telemetry Metrics -->
+            <div class="telemetry-metrics tabular-nums">
+              <div class="metric-box">
+                <strong>{{ telemetry().distanceLabel }}</strong>
+                <span>đến màn hình</span>
+              </div>
+              <div class="metric-box">
+                <strong>{{ telemetry().fovLabel }}</strong>
+                <span>{{ telemetry().verticalTiltLabel }}</span>
+              </div>
+              <div class="metric-box">
+                <strong>{{ telemetry().offsetLabel }}</strong>
+                <span>{{ telemetry().offsetDirLabel }}</span>
+              </div>
+            </div>
+
+            <!-- Card Action Buttons -->
+            <div class="telemetry-actions">
+              <button type="button" class="btn-back-map" (click)="goBackToSeatMap()">
+                QUAY LẠI SƠ ĐỒ
+              </button>
+
+              <button
+                type="button"
+                class="btn-pick-seat tabular-nums"
+                [class.btn-pick-seat--selected]="isActiveSeatSelected()"
+                [disabled]="isActiveSeatUnavailable()"
+                (click)="togglePickActiveSeat()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">
+                  @if (isActiveSeatUnavailable()) {
+                    block
+                  } @else if (isActiveSeatSelected()) {
+                    check_circle
+                  } @else {
+                    add_circle
+                  }
+                </span>
+                <span>
+                  @if (seat.trangThaiDat === 'da-dat') {
+                    GHẾ ĐÃ ĐẶT
+                  } @else if (seat.trangThaiDat === 'tam-giu') {
+                    ĐANG TẠM GIỮ
+                  } @else if (isActiveSeatSelected()) {
+                    ĐÃ CHỌN • {{ formatCurrency(seat.giaVe) }}đ
+                  } @else {
+                    CHỌN GHẾ • {{ formatCurrency(seat.giaVe) }}đ
+                  }
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+  </main>
+
+  <!-- Shared Footer -->
+  <footer class="sim-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Mô phỏng 3D WebGL chuẩn kích thước phòng chiếu Aura Cinema
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="sim-toast" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">event_seat</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

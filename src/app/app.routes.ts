@@ -120,8 +120,22 @@ export const routes: Routes = [
     component: ClientChonGhe,
   },
   {
+    path: 'dat-ve/:phimId/chon-ghe/:suatChieuId/xem-truoc',
+    loadComponent: () =>
+      import('./features/client/xem-truoc-ghe/client-xem-truoc-ghe').then(
+        (m) => m.ClientXemTruocGhe
+      ),
+  },
+  {
     path: 'chon-ghe/:suatChieuId',
     component: ClientChonGhe,
+  },
+  {
+    path: 'chon-ghe/:suatChieuId/xem-truoc',
+    loadComponent: () =>
+      import('./features/client/xem-truoc-ghe/client-xem-truoc-ghe').then(
+        (m) => m.ClientXemTruocGhe
+      ),
   },
   {
     path: '**',

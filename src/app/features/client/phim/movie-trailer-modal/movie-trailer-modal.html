@@ -1,0 +1,164 @@
+<div
+  class="cinema-backdrop"
+  [class.is-closing]="isClosing"
+  (click)="closeModal.emit()"
+>
+  <div
+    class="cinema-dialog"
+    [class.is-closing]="isClosing"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="trailer-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- Top Projector Beam + Ambient Backdrop -->
+    <div class="cinema-projector-beam" aria-hidden="true"></div>
+    <div class="cinema-ambient-bg" aria-hidden="true">
+      <img
+        [src]="getBackdropUrl(movie)"
+        alt=""
+        class="cinema-ambient-img"
+        [class.cinema-ambient-img--poster-fallback]="isUsingPosterFallback(movie)"
+      />
+      <div class="cinema-ambient-fade"></div>
+    </div>
+
+    <!-- Top Header Strip -->
+    <header class="cinema-top-bar">
+      <div class="cinema-brand-badges">
+        <span class="cinema-premiere-tag">
+          <span class="premiere-dot" aria-hidden="true"></span>
+          <span>AURA CINEMA</span>
+        </span>
+        <span class="cinema-trailer-tag">
+          <span class="material-symbols-outlined icon-filled" aria-hidden="true">theaters</span>
+          <span>OFFICIAL TRAILER</span>
+        </span>
+        <span
+          class="cinema-status-badge"
+          [class.cinema-status-badge--now]="isNowShowing(movie)"
+          [class.cinema-status-badge--soon]="!isNowShowing(movie)"
+        >
+          {{ isNowShowing(movie) ? 'Đang chiếu tại rạp' : 'Sắp khởi chiếu' }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        class="cinema-close-btn"
+        aria-label="Đóng khung xem trailer"
+        (click)="closeModal.emit()"
+      >
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <!-- Scrollable Cinema Screening Body -->
+    <div class="cinema-body">
+      <!-- Widescreen Theater Screen Frame -->
+      <div class="trailer-screen-shell">
+        <div class="trailer-screen-topbar">
+          <span class="screen-label">
+            <span class="screen-live-dot" aria-hidden="true"></span>
+            <span>PHÒNG CHIẾU XEM TRƯỚC</span>
+          </span>
+          <span class="screen-tech">HD 16:9 • ÂM THANH VÒM</span>
+        </div>
+
+        <div class="trailer-frame-wrap">
+          @if (embedUrl) {
+            <iframe
+              [src]="embedUrl"
+              [title]="'Trailer phim ' + movie.tenPhim"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          } @else {
+            <img
+              [src]="getBackdropUrl(movie)"
+              [alt]="movie.tenPhim"
+              class="trailer-fallback-img"
+            />
+            <div class="trailer-fallback-overlay">
+              <div class="trailer-play-circle">
+                <span class="material-symbols-outlined icon-filled">play_arrow</span>
+              </div>
+              @if (movie.trailer) {
+                <a
+                  [href]="movie.trailer"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="trailer-ext-link"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                  <span>Mở trailer trong tab mới</span>
+                </a>
+              } @else {
+                <span class="trailer-no-link">Phim này chưa cập nhật đường dẫn trailer</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Cinema Movie Info Card Below Screen -->
+      <div class="trailer-info-card">
+        @if (movie.poster) {
+          <img
+            [src]="movie.poster"
+            [alt]="'Poster ' + movie.tenPhim"
+            class="trailer-mini-poster"
+          />
+        }
+
+        <div class="trailer-info-main">
+          <div class="trailer-title-row">
+            <h2 id="trailer-modal-title" class="cinema-title">{{ movie.tenPhim }}</h2>
+            <span class="trailer-rating-chip tabular-nums">
+              <span class="material-symbols-outlined icon-filled" aria-hidden="true">star</span>
+              <span>{{ formatRating(movie) }}</span>
+            </span>
+          </div>
+
+          <div class="cinema-specs tabular-nums">
+            <span class="spec-chip spec-chip--age">{{ formatAge(movie.gioiHanDoTuoi) }}</span>
+            <span class="spec-chip">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>{{ movie.thoiLuong }} phút</span>
+            </span>
+            <span class="spec-chip">
+              <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+              <span>{{ formatDateVN(movie.ngayKhoiChieu) }}</span>
+            </span>
+            @for (tl of movie.theLoais; track tl.theLoaiId) {
+              <span class="genre-pill">{{ tl.tenTheLoai }}</span>
+            }
+          </div>
+
+          <div class="cinema-synopsis">
+            <p>{{ movie.moTa || 'Khám phá tác phẩm điện ảnh đặc sắc với hình ảnh sắc nét và âm thanh sống động tại hệ thống rạp Aura Cinema.' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cinema Action Footer -->
+    <footer class="cinema-footer">
+      <button type="button" class="btn-ghost" (click)="closeModal.emit()">
+        Đóng
+      </button>
+
+      <div class="cinema-footer-right">
+        <button type="button" class="btn-detail" (click)="viewDetail.emit(movie)">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span>Xem chi tiết</span>
+        </button>
+
+        <button type="button" class="btn-book" (click)="bookNow.emit(movie)">
+          <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+          <span>Đặt vé ngay</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>

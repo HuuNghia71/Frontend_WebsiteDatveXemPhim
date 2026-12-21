@@ -246,20 +246,6 @@
   </footer>
 </div>
 
-<!-- 3D Seat-View Preview Modal ("Xem trước") -->
-@if (showPreviewModal() && seatMapData(); as mapData) {
-  <app-seat-view-preview-modal
-    [showtime]="mapData.suatChieu"
-    [screenImageUrl]="movieBackdropUrl()"
-    [soHang]="mapData.soHang"
-    [soCot]="mapData.soCot"
-    [allSeats]="mapData.ghes"
-    [selectedSeats]="selectedSeats()"
-    [isClosing]="isPreviewClosing()"
-    (closeModal)="closePreviewModal()"
-  />
-}
-
 <!-- Payment Confirmation Preview Modal -->
 @if (showConfirmModal() && showtime(); as s) {
   <div

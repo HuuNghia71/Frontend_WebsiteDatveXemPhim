@@ -462,58 +462,16 @@
   />
 }
 
-<!-- Trailer Modal -->
+<!-- Cinema Trailer Modal -->
 @if (trailerMovie(); as tm) {
-  <div class="modal-backdrop" [class.is-closing]="isTrailerClosing()" (click)="closeTrailerModal()">
-    <div
-      class="modal-dialog modal-dialog--trailer"
-      [class.is-closing]="isTrailerClosing()"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="trailer-modal-title"
-      (click)="$event.stopPropagation()"
-    >
-      <header class="modal-header">
-        <h2 id="trailer-modal-title">Trailer: {{ tm.tenPhim }}</h2>
-        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeTrailerModal()">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </header>
-
-      <div class="trailer-frame-wrap">
-        @if (trailerEmbedUrl(); as safeUrl) {
-          <iframe
-            [src]="safeUrl"
-            title="Trailer phim {{ tm.tenPhim }}"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
-          ></iframe>
-        } @else {
-          <img [src]="getBackdropUrl(tm)" [alt]="tm.tenPhim" class="trailer-fallback-img" />
-          <div class="trailer-fallback-overlay">
-            <div class="trailer-play-circle">
-              <span class="material-symbols-outlined icon-filled">play_arrow</span>
-            </div>
-            @if (tm.trailer) {
-              <a [href]="tm.trailer" target="_blank" rel="noopener noreferrer" class="trailer-ext-link">
-                Mở trailer trong tab mới
-              </a>
-            } @else {
-              <span class="trailer-no-link">Phim này chưa cập nhật đường dẫn trailer</span>
-            }
-          </div>
-        }
-      </div>
-
-      <p class="trailer-desc">
-        {{ tm.moTa || ('Khởi chiếu: ' + formatDateVN(tm.ngayKhoiChieu)) }}
-      </p>
-
-      <footer class="modal-footer">
-        <button type="button" class="modal-btn-primary" (click)="closeTrailerModal()">Đóng</button>
-      </footer>
-    </div>
-  </div>
+  <app-movie-trailer-modal
+    [movie]="tm"
+    [embedUrl]="trailerEmbedUrl()"
+    [isClosing]="isTrailerClosing()"
+    (closeModal)="closeTrailerModal()"
+    (viewDetail)="switchTrailerToDetail($event)"
+    (bookNow)="onBookNow($event)"
+  />
 }
 
 <!-- Floating Toast -->

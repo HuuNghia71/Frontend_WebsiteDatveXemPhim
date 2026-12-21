@@ -15,11 +15,9 @@ import {
   SuatChieuSeatItem,
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
-import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
-import { SeatViewPreviewModal } from './seat-view-preview-modal/seat-view-preview-modal';
 
 interface AuditoriumRowVM {
   rowLabel: string;
@@ -33,14 +31,13 @@ const MAX_SELECTABLE_SEATS = 8;
 @Component({
   selector: 'app-client-chon-ghe',
   standalone: true,
-  imports: [CommonModule, RouterLink, ClientTopbar, SeatViewPreviewModal],
+  imports: [CommonModule, RouterLink, ClientTopbar],
   templateUrl: './client-chon-ghe.html',
   styleUrl: './client-chon-ghe.scss',
 })
 export class ClientChonGhe implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly phimService = inject(PhimService);
   private readonly suatChieuService = inject(SuatChieuService);
   private readonly phongChieuService = inject(PhongChieuService);
 
@@ -50,7 +47,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
 
   // Core data
   readonly seatMapData = signal<SuatChieuSeatMap | null>(null);
-  readonly movieBackdropUrl = signal<string | null>(null);
   readonly isLoading = signal(true);
   readonly errorMessage = signal('');
   readonly stageReady = signal(false);
@@ -62,11 +58,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   // Live hold countdown (10:00)
   readonly holdSecondsLeft = signal(INITIAL_HOLD_SECONDS);
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
-
-  // Seat-View 3D Preview Modal ("Xem trước")
-  readonly showPreviewModal = signal(false);
-  readonly isPreviewClosing = signal(false);
-  private previewCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Payment confirmation preview modal
   readonly showConfirmModal = signal(false);
@@ -164,10 +155,6 @@ export class ClientChonGhe implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    if (this.showPreviewModal()) {
-      this.closePreviewModal();
-      return;
-    }
     if (this.showConfirmModal()) {
       this.closeConfirmModal();
     }
@@ -248,15 +235,23 @@ export class ClientChonGhe implements OnInit, OnDestroy {
           }
 
           this.seatMapData.set(data);
-          this.movieBackdropUrl.set(data.suatChieu.poster);
-          this.phimService
-            .getById(data.suatChieu.phimId)
-            .pipe(catchError(() => of(null)))
-            .subscribe((phim) => {
-              if (phim?.anhNen?.trim()) {
-                this.movieBackdropUrl.set(phim.anhNen.trim());
-              }
-            });
+
+          // Restore seats synced back from 3D Preview page (?seats=1,2,3)
+          const rawSeats = this.route.snapshot.queryParamMap.get('seats') ?? '';
+          if (rawSeats.trim()) {
+            const validIds = new Set(
+              data.ghes
+                .filter((g) => g.trangThai && g.trangThaiDat === 'trong')
+                .map((g) => g.gheId)
+            );
+            const restored = rawSeats
+              .split(',')
+              .map((v) => Number(v.trim()))
+              .filter((id) => validIds.has(id))
+              .slice(0, MAX_SELECTABLE_SEATS);
+            this.selectedSeatIds.set(restored);
+          }
+
           this.startCountdown();
 
           requestAnimationFrame(() => {
@@ -272,32 +267,28 @@ export class ClientChonGhe implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopCountdown();
-    if (this.previewCloseTimer) clearTimeout(this.previewCloseTimer);
     if (this.confirmCloseTimer) clearTimeout(this.confirmCloseTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 
-  // ==================== SEAT-VIEW PREVIEW MODAL ("XEM TRƯỚC") ====================
+  // ==================== 3D SEAT-VIEW SIMULATOR NAVIGATION ("XEM TRƯỚC") ====================
 
   openPreviewModal(): void {
-    if (!this.seatMapData()) return;
-    if (this.previewCloseTimer) {
-      clearTimeout(this.previewCloseTimer);
-      this.previewCloseTimer = null;
+    const s = this.showtime();
+    if (!s) return;
+    const seatsParam = this.selectedSeatIds().join(',');
+    const firstSelectedId = this.selectedSeatIds()[0];
+    const queryParams: Record<string, string | number> = {};
+    if (seatsParam) {
+      queryParams['seats'] = seatsParam;
     }
-    this.isPreviewClosing.set(false);
-    this.showPreviewModal.set(true);
-  }
-
-  closePreviewModal(): void {
-    if (!this.showPreviewModal() || this.isPreviewClosing()) return;
-    this.isPreviewClosing.set(true);
-    if (this.previewCloseTimer) clearTimeout(this.previewCloseTimer);
-    this.previewCloseTimer = setTimeout(() => {
-      this.showPreviewModal.set(false);
-      this.isPreviewClosing.set(false);
-      this.previewCloseTimer = null;
-    }, 220);
+    if (firstSelectedId) {
+      queryParams['seatId'] = firstSelectedId;
+    }
+    void this.router.navigate(
+      ['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId, 'xem-truoc'],
+      { queryParams }
+    );
   }
 
   // ==================== SEAT INTERACTIONS ====================

@@ -66,13 +66,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.45;
+  opacity: 1;
   transition: opacity 250ms ease-out;
 
   &--poster-fallback {
-    filter: blur(6px);
-    transform: scale(1.06);
-    opacity: 0.38;
+    object-position: center 22%;
+    opacity: 1;
   }
 }
 
@@ -81,9 +80,10 @@
   inset: 0;
   background: linear-gradient(
     to right,
-    #0b0f10 0%,
-    rgba(11, 15, 16, 0.85) 55%,
-    rgba(11, 15, 16, 0.4) 100%
+    rgba(11, 15, 16, 0.78) 0%,
+    rgba(11, 15, 16, 0.42) 42%,
+    rgba(11, 15, 16, 0.08) 76%,
+    transparent 100%
   );
 }
 
@@ -92,9 +92,10 @@
   inset: 0;
   background: linear-gradient(
     to top,
-    #0b0f10 0%,
-    transparent 55%,
-    rgba(11, 15, 16, 0.5) 100%
+    rgba(11, 15, 16, 0.88) 0%,
+    rgba(11, 15, 16, 0.22) 34%,
+    transparent 65%,
+    rgba(11, 15, 16, 0.2) 100%
   );
 }
 
@@ -166,7 +167,8 @@
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.02em;
-  color: #e0e3e5;
+  color: #ffffff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
 }
 
 .spotlight-meta {
@@ -245,7 +247,8 @@
 .spotlight-desc {
   font-size: 15px;
   line-height: 23px;
-  color: #c4c5d7;
+  color: #e2e5f0;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
   max-width: 660px;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -1061,171 +1064,6 @@
   color: var(--on-surface-variant);
 }
 
-/* ================= Trailer Modal ================= */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: rgba(8, 11, 15, 0.82);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.modal-dialog {
-  width: 100%;
-  max-height: calc(100vh - 32px);
-  border-radius: 16px;
-  background-color: #131820;
-  border: 1px solid rgba(183, 196, 255, 0.24);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
-  color: #e4e8f0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-
-  &--trailer {
-    max-width: 720px;
-  }
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 22px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-
-  h2 {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 600;
-    color: #ffffff;
-  }
-}
-
-.modal-close-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9999px;
-  border: none;
-  background: transparent;
-  color: #b7bfd4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-  }
-}
-
-.trailer-frame-wrap {
-  position: relative;
-  margin: 18px 22px 0;
-  aspect-ratio: 16 / 9;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--outline-variant);
-  background-color: #0b0f10;
-
-  iframe {
-    width: 100%;
-    height: 100%;
-    border: none;
-  }
-}
-
-.trailer-fallback-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.7;
-}
-
-.trailer-fallback-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background-color: rgba(11, 15, 16, 0.45);
-}
-
-.trailer-play-circle {
-  width: 56px;
-  height: 56px;
-  border-radius: 9999px;
-  background-color: #b7c4ff;
-  color: #002682;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  .material-symbols-outlined {
-    font-size: 32px;
-  }
-}
-
-.trailer-ext-link {
-  padding: 6px 14px;
-  border-radius: 9999px;
-  background-color: #1d4ed8;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.trailer-no-link {
-  padding: 5px 12px;
-  border-radius: 9999px;
-  background-color: rgba(25, 28, 30, 0.9);
-  color: #e0e3e5;
-  font-size: 12px;
-}
-
-.trailer-desc {
-  padding: 12px 22px 16px;
-  font-size: 13px;
-  color: #b7bfd4;
-}
-
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 22px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: rgba(9, 12, 17, 0.9);
-}
-
-.modal-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 18px;
-  border-radius: 8px;
-  border: none;
-  background-color: #b7c4ff;
-  color: #002171;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    opacity: 0.92;
-  }
-}
-
 .toast-floating {
   position: fixed;
   right: 24px;
@@ -1300,10 +1138,10 @@
 @keyframes spotBackdropFade {
   from {
     opacity: 0;
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
   to {
-    opacity: 0.45;
+    opacity: 1;
     transform: scale(1);
   }
 }
@@ -1311,11 +1149,11 @@
 @keyframes spotBackdropFadePoster {
   from {
     opacity: 0;
-    transform: scale(1.11);
+    transform: scale(1.04);
   }
   to {
-    opacity: 0.38;
-    transform: scale(1.06);
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -1474,26 +1312,6 @@
     opacity: 1;
     transform: rotateX(0deg) translateY(0) scale(1);
     filter: blur(0);
-  }
-}
-
-@keyframes modalFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modalSpringIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -1791,45 +1609,6 @@
 
 .movie-poster-wrap {
   transition: box-shadow 240ms ease-out, border-color 200ms ease-out;
-}
-
-@keyframes modalFadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes modalSpringOut {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(16px) scale(0.95);
-  }
-}
-
-.modal-backdrop {
-  will-change: opacity;
-  animation: modalFadeIn 240ms ease-out both;
-
-  &.is-closing {
-    pointer-events: none;
-    animation: modalFadeOut 210ms ease-in forwards;
-  }
-}
-
-.modal-dialog {
-  will-change: transform, opacity;
-  animation: modalSpringIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-
-  &.is-closing {
-    animation: modalSpringOut 210ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  }
 }
 
 .toast-floating {

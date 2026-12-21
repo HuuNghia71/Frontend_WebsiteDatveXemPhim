@@ -21,6 +21,7 @@ import { PhimService } from '../../../core/services/phim.service';
 import { TheLoaiService } from '../../../core/services/the-loai.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
 import { MovieDetailModal } from './movie-detail-modal/movie-detail-modal';
+import { MovieTrailerModal } from './movie-trailer-modal/movie-trailer-modal';
 
 const FALLBACK_BACKDROP =
   'https://lh3.googleusercontent.com/aida/ALJJyrB8vGh4fZgERwkcGe1bb9S4nyv3K3j3cM0MGNbUhm5vBAUHVGDL7ANrncB6QMwNgOqQSxp6kHS0VtrPeHwJEwYW5CnjeSDdm5cME-6_-xWT16MYQtpLDaSW1Uwa9TXvhZzNlil3cANBC4bcOVMRFzVnt6j7NY17noPmj00WYCtLNM5KRQHyNaLDR8Wr1d0UU5I0PKYS7ZJxk_7M4DugV_52JU-2UuxGcXwHHKm9j9hfIJfmp2mrNrJaVbQ';
@@ -28,7 +29,7 @@ const FALLBACK_BACKDROP =
 @Component({
   selector: 'app-client-phim',
   standalone: true,
-  imports: [CommonModule, FormsModule, ClientTopbar, MovieDetailModal],
+  imports: [CommonModule, FormsModule, ClientTopbar, MovieDetailModal, MovieTrailerModal],
   templateUrl: './client-phim.html',
   styleUrl: './client-phim.scss',
 })
@@ -460,12 +461,26 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     }, 230);
   }
 
+  switchTrailerToDetail(movie: Phim): void {
+    this.trailerMovie.set(null);
+    this.trailerEmbedUrl.set(null);
+    this.isTrailerClosing.set(false);
+    if (this.trailerCloseTimer) {
+      clearTimeout(this.trailerCloseTimer);
+      this.trailerCloseTimer = null;
+    }
+    this.openDetailModal(movie);
+  }
+
   onBookNow(movie: Phim, event?: Event): void {
     if (event) {
       event.stopPropagation();
     }
     this.detailMovie.set(null);
     this.isDetailClosing.set(false);
+    this.trailerMovie.set(null);
+    this.trailerEmbedUrl.set(null);
+    this.isTrailerClosing.set(false);
     void this.router.navigate(['/dat-ve', movie.phimId]);
   }
 
@@ -535,7 +550,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     if (shortMatch) {
       return `https://www.youtube.com/embed/${shortMatch[1]}?autoplay=1&rel=0`;
     }
-    const embedMatch = /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/.exec(url);
+    const embedMatch = /youtube\.com\/(?:embed|shorts)\/([a-zA-Z0-9_-]{11})/.exec(url);
     if (embedMatch) {
       return `https://www.youtube.com/embed/${embedMatch[1]}?autoplay=1&rel=0`;
     }
