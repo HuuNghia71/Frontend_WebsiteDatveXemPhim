@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { timeout } from 'rxjs';
 import {
   Ghe,
   LoaiGhe,
@@ -121,7 +122,10 @@ export class AdminPhongChieu implements OnInit {
     const trangThaiParam =
       this.statusFilter === 'all' ? null : this.statusFilter === 'active';
 
-    this.phongChieuService.getAll(this.searchQuery, trangThaiParam).subscribe({
+    this.phongChieuService
+      .getAll(this.searchQuery, trangThaiParam)
+      .pipe(timeout(15000))
+      .subscribe({
       next: (list) => {
         this.rooms.set(list);
         this.isInitialLoading.set(false);
@@ -146,7 +150,9 @@ export class AdminPhongChieu implements OnInit {
       error: (err) => {
         this.isInitialLoading.set(false);
         this.loadError.set(
-          err.error?.message || 'Không thể tải danh sách phòng chiếu.'
+          err?.name === 'TimeoutError'
+            ? 'Tải danh sách phòng chiếu quá lâu (hết thời gian chờ). Vui lòng khởi động lại Backend và tải lại trang.'
+            : err?.error?.message || 'Không thể tải danh sách phòng chiếu.'
         );
       },
     });
@@ -162,7 +168,10 @@ export class AdminPhongChieu implements OnInit {
     this.hasUnsavedSeatChanges.set(false);
     this.isLoadingSeatMap.set(true);
 
-    this.phongChieuService.getSeatMap(room.phongChieuId).subscribe({
+    this.phongChieuService
+      .getSeatMap(room.phongChieuId)
+      .pipe(timeout(15000))
+      .subscribe({
       next: (seatMap) => {
         this.applySeatMap(seatMap);
         this.isLoadingSeatMap.set(false);
@@ -170,7 +179,9 @@ export class AdminPhongChieu implements OnInit {
       error: (err) => {
         this.isLoadingSeatMap.set(false);
         this.seatMapError.set(
-          err.error?.message || 'Không thể tải sơ đồ ghế của phòng chiếu.'
+          err?.name === 'TimeoutError'
+            ? 'Tải sơ đồ ghế quá lâu (hết thời gian chờ). Vui lòng thử lại.'
+            : err?.error?.message || 'Không thể tải sơ đồ ghế của phòng chiếu.'
         );
       },
     });

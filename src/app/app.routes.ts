@@ -8,6 +8,7 @@ import { AdminPhim } from './features/admin/phim/admin-phim';
 import { AdminPhongChieu } from './features/admin/phong-chieu/admin-phong-chieu';
 import { AdminSuatChieu } from './features/admin/suat-chieu/admin-suat-chieu';
 import { AdminTheLoai } from './features/admin/the-loai/admin-the-loai';
+import { ClientDatVe } from './features/client/dat-ve/client-dat-ve';
 import { ClientHome } from './features/client/home/client-home';
 import { ClientPhim } from './features/client/phim/client-phim';
 import { AdminPlaceholder } from './shared/components/admin-placeholder/admin-placeholder';
@@ -104,6 +105,14 @@ export const routes: Routes = [
   {
     path: 'phim',
     component: ClientPhim,
+  },
+  {
+    path: 'dat-ve',
+    component: ClientDatVe,
+  },
+  {
+    path: 'dat-ve/:phimId',
+    component: ClientDatVe,
   },
   {
     path: '**',

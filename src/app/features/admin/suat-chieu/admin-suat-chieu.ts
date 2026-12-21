@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { TimeoutError, forkJoin, timeout } from 'rxjs';
 import { Phim } from '../../../core/models/phim.model';
 import { PhongChieu } from '../../../core/models/phong-chieu.model';
 import {
@@ -201,7 +201,9 @@ export class AdminSuatChieu implements OnInit, OnDestroy {
       suatChieus: this.suatChieuService.getAll(),
       phimsPaged: this.phimService.getAll('', 'Dang chieu', null, 1, 100),
       phongChieus: this.phongChieuService.getAll(),
-    }).subscribe({
+    })
+      .pipe(timeout(15000))
+      .subscribe({
       next: ({ suatChieus, phimsPaged, phongChieus }) => {
         this.suatChieus.set(suatChieus);
         this.phims.set(phimsPaged.items);
@@ -210,10 +212,15 @@ export class AdminSuatChieu implements OnInit, OnDestroy {
 
         this.initializeDefaultFormSelection();
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err: unknown) => {
         this.isInitialLoading.set(false);
         this.errorMessage.set(
-          this.extractErrorMessage(err, 'Không thể tải dữ liệu quản lý suất chiếu.')
+          err instanceof TimeoutError
+            ? 'Tải dữ liệu suất chiếu quá lâu (hết thời gian chờ). Vui lòng khởi động lại Backend và thử lại.'
+            : this.extractErrorMessage(
+                err as HttpErrorResponse,
+                'Không thể tải dữ liệu quản lý suất chiếu.'
+              )
         );
       },
     });

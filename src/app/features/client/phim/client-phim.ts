@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Phim, PhimSuatChieuTheoNgay } from '../../../core/models/phim.model';
 import { TheLoai } from '../../../core/models/the-loai.model';
@@ -35,6 +36,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly theLoaiService = inject(TheLoaiService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly router = inject(Router);
   private readonly hostEl = inject(ElementRef<HTMLElement>);
 
   /** True when embedded inside ClientHome (hides duplicate topbar) */
@@ -462,14 +464,17 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     if (event) {
       event.stopPropagation();
     }
-    const alreadyOpen = this.detailMovie()?.phimId === movie.phimId && !this.isDetailClosing();
-    if (movie.trangThai.toLowerCase() === 'sap chieu') {
-      if (!alreadyOpen) this.openDetailModal(movie);
-      this.showToast(`"${movie.tenPhim}" dự kiến khởi chiếu ${this.formatDateVN(movie.ngayKhoiChieu)}.`);
-      return;
-    }
-    if (!alreadyOpen) this.openDetailModal(movie);
-    this.showToast(`Đang mở lịch chiếu để đặt vé phim "${movie.tenPhim}".`);
+    this.detailMovie.set(null);
+    this.isDetailClosing.set(false);
+    void this.router.navigate(['/dat-ve', movie.phimId]);
+  }
+
+  onBookShowtime(payload: { movie: Phim; suatChieuId: number }): void {
+    this.detailMovie.set(null);
+    this.isDetailClosing.set(false);
+    void this.router.navigate(['/dat-ve', payload.movie.phimId], {
+      queryParams: { suatChieuId: payload.suatChieuId },
+    });
   }
 
   // ==================== DISPLAY HELPERS ====================

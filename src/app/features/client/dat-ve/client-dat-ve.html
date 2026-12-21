@@ -1,0 +1,490 @@
+<div class="booking-shell">
+  <!-- Shared Topbar -->
+  <app-client-topbar activeKey="phim" />
+
+  <!-- Main Atmospheric Booking Stage -->
+  <main id="booking-stage" class="booking-stage" [class.is-ready]="stageReady()">
+    @if (isLoading()) {
+      <div class="booking-loading">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <span>Đang chuẩn bị lịch chiếu tại Aura Cinema...</span>
+      </div>
+    } @else if (errorMessage() || !movie()) {
+      <div class="booking-error-box">
+        <span class="material-symbols-outlined">movie_off</span>
+        <h2>{{ errorMessage() || 'Không tìm thấy phim' }}</h2>
+        <p>Vui lòng quay lại danh sách phim để chọn tác phẩm khác đang mở bán.</p>
+        <a routerLink="/phim" class="btn-back-error">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Về danh sách phim</span>
+        </a>
+      </div>
+    } @else if (movie(); as m) {
+      <!-- Full-Bleed Theater Backdrop -->
+      <img
+        [src]="getBackdropUrl(m)"
+        [alt]="'Không gian rạp phim ' + m.tenPhim"
+        class="stage-backdrop-img"
+        [class.stage-backdrop-img--poster-fallback]="isUsingPosterFallback(m)"
+      />
+      <div class="stage-gradient-x" aria-hidden="true"></div>
+      <div class="stage-gradient-y" aria-hidden="true"></div>
+
+      <div class="stage-inner">
+        <!-- Top Booking Header & 3-Step Progress -->
+        <header class="booking-header">
+          <div class="booking-breadcrumb anim-top-left">
+            <a routerLink="/phim" class="back-movies-btn">
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+              <span>Tất cả phim</span>
+            </a>
+            <span class="breadcrumb-dot" aria-hidden="true">•</span>
+            <span class="cinema-location">
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+              <span>Aura Cinema Quận 1 — Nguyễn Trãi</span>
+            </span>
+          </div>
+
+          <!-- 3-Step Booking Progress -->
+          <div class="booking-steps anim-top-right" aria-label="Tiến trình đặt vé">
+            <span class="step-pill step-pill--active">
+              <span class="step-num">01</span>
+              <span>Chọn ngày &amp; suất</span>
+            </span>
+            <span class="material-symbols-outlined step-sep" aria-hidden="true">chevron_right</span>
+            <span class="step-pill">
+              <span class="step-num">02</span>
+              <span>Chọn ghế</span>
+            </span>
+            <span class="material-symbols-outlined step-sep" aria-hidden="true">chevron_right</span>
+            <span class="step-pill">
+              <span class="step-num">03</span>
+              <span>Thanh toán</span>
+            </span>
+          </div>
+        </header>
+
+        <!-- 2-Column Balanced Booking Grid -->
+        <div class="booking-grid">
+          <!-- LEFT COLUMN: Poster + Movie Info + Room Experience Card -->
+          <div class="booking-left">
+            <!-- Poster -->
+            <div class="poster-card anim-poster">
+              @if (m.poster) {
+                <img [src]="m.poster" [alt]="'Poster phim ' + m.tenPhim" />
+              } @else {
+                <div class="poster-fallback">
+                  <span class="material-symbols-outlined">movie</span>
+                </div>
+              }
+              <span class="poster-age-badge">{{ formatAge(m.gioiHanDoTuoi) }}</span>
+              @if (m.diemTrungBinh > 0) {
+                <span class="poster-rating-badge tabular-nums">
+                  <span class="material-symbols-outlined icon-filled">star</span>
+                  <span>{{ m.diemTrungBinh.toFixed(1) }}</span>
+                </span>
+              }
+            </div>
+
+            <!-- Title, Meta & Room Experience Box -->
+            <div class="movie-meta-col">
+              <div class="movie-title-block anim-title">
+                <span class="movie-eyebrow tabular-nums">
+                  {{ m.trangThai.toLowerCase() === 'dang chieu' ? 'VÉ ĐANG MỞ BÁN' : 'VÉ MỞ BÁN SỚM' }}
+                  @if (m.ngayKhoiChieu) {
+                    • KHỞI CHIẾU {{ formatShortDateVN(m.ngayKhoiChieu) }}
+                  }
+                </span>
+                <h1 class="movie-title">{{ m.tenPhim.toUpperCase() }}</h1>
+                <div class="movie-meta-chips">
+                  <span class="meta-chip meta-chip--age">{{ formatAge(m.gioiHanDoTuoi) }}</span>
+                  <span class="meta-chip tabular-nums">{{ m.thoiLuong }} phút</span>
+                  <span class="meta-chip">{{ formatGenres(m) }}</span>
+                </div>
+                @if (m.ngonNgu) {
+                  <div class="movie-lang-pill">
+                    <span class="material-symbols-outlined" aria-hidden="true">translate</span>
+                    <span>Ngôn ngữ:</span>
+                    <strong>{{ m.ngonNgu }}</strong>
+                  </div>
+                }
+              </div>
+
+              <!-- Room / Experience Info Card -->
+              <div class="experience-card anim-exp-card">
+                <div class="exp-tabs" role="tablist" aria-label="Chọn phòng chiếu">
+                  @for (tab of roomTabs(); track tab.id) {
+                    <button
+                      type="button"
+                      role="tab"
+                      class="exp-tab"
+                      [class.exp-tab--active]="activeRoomTab().id === tab.id"
+                      [attr.aria-selected]="activeRoomTab().id === tab.id"
+                      (click)="selectRoomTab(tab.id)"
+                    >
+                      {{ tab.label }}
+                    </button>
+                  }
+                </div>
+
+                @for (eKey of [expAnimKey()]; track eKey) {
+                  <div class="exp-body">
+                    <p class="exp-desc">{{ activeRoomTab().desc }}</p>
+
+                    <div class="exp-tags">
+                      @for (tag of activeRoomTab().tags; track tag) {
+                        <span class="exp-tag">{{ tag }}</span>
+                      }
+                    </div>
+
+                    <p class="exp-price tabular-nums">
+                      @if (activeRoomTab().minPrice !== null) {
+                        Giá vé từ <strong>{{ formatCurrency(activeRoomTab().minPrice) }}đ</strong>
+                      } @else {
+                        Chưa mở bán suất chiếu cho phòng này
+                      }
+                    </p>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Step 1 (Choose Day) & Step 2 (Choose Session) -->
+          <div class="booking-right">
+            <!-- Step 1: Choose Day -->
+            <section class="step-section" aria-label="Bước 1: Chọn ngày chiếu">
+              <div class="step-head anim-step1-head">
+                <div class="step-head-left">
+                  <span class="step-index">1</span>
+                  <h2>Chọn ngày chiếu</h2>
+                </div>
+                <div class="week-nav">
+                  <button
+                    type="button"
+                    class="week-btn"
+                    aria-label="7 ngày trước"
+                    [disabled]="dayOffset() <= 0"
+                    (click)="shiftWeek(-7)"
+                  >
+                    <span class="material-symbols-outlined">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="week-btn"
+                    aria-label="7 ngày tiếp theo"
+                    (click)="shiftWeek(7)"
+                  >
+                    <span class="material-symbols-outlined">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="day-strip">
+                @for (day of dayStrip(); track day.isoDate; let i = $index) {
+                  <button
+                    type="button"
+                    class="day-card"
+                    [style.--i]="i"
+                    [class.day-card--active]="selectedDate() === day.isoDate"
+                    [class.day-card--has-slots]="day.sessionCount > 0"
+                    (click)="selectDay(day.isoDate)"
+                  >
+                    <span class="day-dow">{{ day.dowLabel }}</span>
+                    <span class="day-num tabular-nums">{{ day.dayNum }}</span>
+                    <span class="day-month">{{ day.monthLabel }}</span>
+                    <span
+                      class="day-dot"
+                      [class.day-dot--active]="day.sessionCount > 0"
+                      [attr.title]="day.sessionCount > 0 ? day.sessionCount + ' suất chiếu' : 'Chưa có suất'"
+                    ></span>
+                  </button>
+                }
+              </div>
+            </section>
+
+            <!-- Step 2: Choose Session -->
+            <section class="step-section" aria-label="Bước 2: Chọn suất chiếu">
+              <div class="step-head anim-step2-head">
+                <div class="step-head-left">
+                  <span class="step-index">2</span>
+                  <h2>Chọn suất chiếu</h2>
+                </div>
+                <span class="session-count-pill tabular-nums">
+                  {{ filteredSessions().length }} suất chiếu
+                </span>
+              </div>
+
+              @for (sKey of [sessionAnimKey()]; track sKey) {
+                @if (filteredSessions().length > 0) {
+                  <div class="session-grid">
+                    @for (s of filteredSessions(); track s.suatChieuId; let i = $index) {
+                      @let remaining = getRemainingSeats(s);
+                      @let isSoldOut = remaining <= 0;
+                      @let isLow = isLowSeats(s);
+                      <button
+                        type="button"
+                        class="session-card"
+                        [style.--i]="i"
+                        [class.session-card--active]="selectedSession()?.suatChieuId === s.suatChieuId"
+                        [class.session-card--low]="isLow"
+                        [disabled]="isSoldOut"
+                        (click)="selectSession(s)"
+                      >
+                        <div class="session-card-top">
+                          <span class="session-time tabular-nums">{{ formatTimeHHMM(s.thoiGianBatDau) }}</span>
+                          <span class="session-room-pill">{{ s.tenPhong }}</span>
+                        </div>
+                        <div class="session-card-bottom tabular-nums">
+                          <span class="session-note" [class.session-note--warn]="isLow">
+                            @if (isSoldOut) {
+                              Hết ghế
+                            } @else if (isLow) {
+                              Sắp hết • {{ remaining }} ghế
+                            } @else {
+                              Còn nhiều • {{ remaining }} ghế
+                            }
+                          </span>
+                          <span class="session-price">{{ formatCurrency(s.giaVeCoBan) }}đ</span>
+                        </div>
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <div class="empty-sessions-box">
+                    <span class="material-symbols-outlined">event_busy</span>
+                    <div class="empty-sessions-text">
+                      <strong>Chưa có suất chiếu ngày {{ formatDateVN(selectedDate()) }}</strong>
+                      <span>Hãy chọn ngày khác hoặc chuyển nhanh sang ngày gần nhất đang mở bán.</span>
+                    </div>
+                    @if (nearestAvailableDate(); as nearest) {
+                      <button type="button" class="btn-jump-date" (click)="jumpToNearestDate()">
+                        <span>Đến ngày {{ formatDateVN(nearest) }}</span>
+                        <span class="material-symbols-outlined">arrow_forward</span>
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </section>
+
+            <!-- Compact Next Step Summary Row -->
+            <div class="next-step-bar anim-summary">
+              <div class="summary-left">
+                <span class="summary-label">Suất chiếu đã chọn</span>
+                @for (pKey of [summaryPulseKey()]; track pKey) {
+                  @if (selectedSession(); as active) {
+                    <span class="summary-value tabular-nums">
+                      {{ formatDateVN(selectedDate()) }} • {{ formatTimeHHMM(active.thoiGianBatDau) }} • {{ active.tenPhong }} • {{ formatCurrency(active.giaVeCoBan) }}đ
+                    </span>
+                  } @else {
+                    <span class="summary-value summary-value--muted">
+                      Chưa chọn suất chiếu khả dụng
+                    </span>
+                  }
+                }
+              </div>
+
+              <button
+                type="button"
+                class="btn-choose-seats"
+                [disabled]="!selectedSession()"
+                (click)="openSeatSelection()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">event_seat</span>
+                <span>Chọn ghế ngay</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom 3-Card Info Strip: Ticket Tiers, Combo Upsell & Theater Notes -->
+        <section
+          class="booking-bottom-strip"
+          data-booking-bottom
+          [class.is-visible]="bottomVisible()"
+          aria-label="Thông tin giá vé và ưu đãi kèm theo"
+        >
+          <!-- Card 1: Ticket Pricing Tiers -->
+          <div class="info-card" style="--card-i: 0">
+            <div class="info-card-head">
+              <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+              <h3>Bảng giá vé tham khảo</h3>
+            </div>
+            <div class="price-rows tabular-nums">
+              <div class="price-row">
+                <span>Ghế Thường (2D)</span>
+                <strong>{{ formatCurrency(pricingSummary().thuong) }}đ</strong>
+              </div>
+              <div class="price-row">
+                <span>Ghế VIP Trung tâm</span>
+                <strong>{{ formatCurrency(pricingSummary().vip) }}đ</strong>
+              </div>
+              <div class="price-row">
+                <span>Ghế Đôi Sweetbox</span>
+                <strong class="price-row--accent">{{ formatCurrency(pricingSummary().doi) }}đ</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Concessions Upsell Preview (Real Combo from Backend) -->
+          <div class="info-card info-card--combo" style="--card-i: 1">
+            <img [src]="getComboImage()" alt="Combo bắp nước Aura Cinema" class="combo-thumb" />
+            <div class="combo-content">
+              <span class="combo-badge">
+                @if (getComboDiscountPercent() > 0) {
+                  TIẾT KIỆM {{ getComboDiscountPercent() }}% KHI ĐẶT KÈM
+                } @else {
+                  ƯU ĐÃI BẮP NƯỚC TẠI RẠP
+                }
+              </span>
+              <h3>{{ featuredCombo()?.tenCombo || 'Combo Bắp Caramel & Cola' }}</h3>
+              <p class="tabular-nums">
+                Chỉ từ {{ formatCurrency(featuredCombo()?.giaCombo ?? 79000) }}đ • Nhận tại quầy nhanh
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 3: Theater Notes -->
+          <div class="info-card" style="--card-i: 2">
+            <div class="info-card-head">
+              <span class="material-symbols-outlined" aria-hidden="true">info</span>
+              <h3>Lưu ý khi vào rạp</h3>
+            </div>
+            <p class="theater-note-text">
+              Vui lòng có mặt trước giờ chiếu 15 phút để quét mã QR vé điện tử. {{ formatAgeNotice(m.gioiHanDoTuoi) }}
+            </p>
+          </div>
+        </section>
+      </div>
+    }
+  </main>
+
+  <!-- Shared Storefront Footer -->
+  <footer class="booking-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Hệ thống rạp chiếu phim Aura Cinema Việt Nam
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- Step 2 Quick Seat Selection Preview Modal -->
+@if (showSeatModal() && selectedSession(); as activeSession) {
+  <div
+    class="seat-modal-backdrop"
+    [class.is-closing]="isSeatModalClosing()"
+    (click)="closeSeatModal()"
+  >
+    <div
+      class="seat-modal-dialog"
+      [class.is-closing]="isSeatModalClosing()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="seat-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="seat-modal-header">
+        <div>
+          <h2 id="seat-modal-title">Chọn ghế phòng chiếu — {{ activeSession.tenPhong }}</h2>
+          <p class="seat-modal-sub tabular-nums">
+            {{ movie()?.tenPhim }} • {{ formatDateVN(selectedDate()) }} • {{ formatTimeHHMM(activeSession.thoiGianBatDau) }}
+          </p>
+        </div>
+        <button type="button" class="seat-close-btn" aria-label="Đóng chọn ghế" (click)="closeSeatModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="seat-modal-body">
+        <!-- Screen Curve -->
+        <div class="screen-indicator">
+          <div class="screen-arc"></div>
+          <span>MÀN HÌNH CHIẾU</span>
+        </div>
+
+        @if (isLoadingSeatMap()) {
+          <div class="seat-loading">
+            <span class="material-symbols-outlined spin">progress_activity</span>
+            <span>Đang tải sơ đồ ghế thực tế...</span>
+          </div>
+        } @else if (seatGridRows().length > 0) {
+          <div class="seat-map-scroll">
+            <div class="seat-map-rows">
+              @for (row of seatGridRows(); track row.rowLabel) {
+                <div class="seat-row">
+                  <span class="seat-row-label">{{ row.rowLabel }}</span>
+                  <div class="seat-row-cells">
+                    @for (cell of row.cells; track $index) {
+                      @if (cell) {
+                        @let kind = getSeatKind(cell.tenLoaiGhe);
+                        <button
+                          type="button"
+                          class="seat-btn"
+                          [class.seat-btn--vip]="kind === 'vip'"
+                          [class.seat-btn--couple]="kind === 'couple'"
+                          [class.seat-btn--selected]="isSeatSelected(cell.gheId)"
+                          [disabled]="!cell.trangThai"
+                          [title]="cell.tenGhe + ' • ' + cell.tenLoaiGhe"
+                          (click)="toggleSeat(cell)"
+                        >
+                          {{ cell.tenGhe }}
+                        </button>
+                      } @else {
+                        <span class="seat-aisle" aria-hidden="true"></span>
+                      }
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="seat-loading">
+            <span>Phòng chiếu này chưa cấu hình sơ đồ ghế.</span>
+          </div>
+        }
+
+        <!-- Legend & Total -->
+        <div class="seat-legend-bar">
+          <div class="seat-legends">
+            <span class="legend-item"><i class="lg-box lg-box--std"></i> Thường</span>
+            <span class="legend-item"><i class="lg-box lg-box--vip"></i> VIP</span>
+            <span class="legend-item"><i class="lg-box lg-box--couple"></i> Đôi</span>
+            <span class="legend-item"><i class="lg-box lg-box--picked"></i> Đang chọn</span>
+          </div>
+          <span class="seat-total-text tabular-nums">
+            {{ selectedSeatObjects().length }} ghế ({{ selectedSeatsLabel() }}) • {{ formatCurrency(selectedSeatsTotal()) }}đ
+          </span>
+        </div>
+      </div>
+
+      <footer class="seat-modal-footer">
+        <button type="button" class="seat-btn-cancel" (click)="closeSeatModal()">Đóng</button>
+        <button
+          type="button"
+          class="seat-btn-confirm"
+          [disabled]="selectedSeatObjects().length === 0"
+          (click)="confirmSeatSelection()"
+        >
+          <span>Xác nhận chọn ghế</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div class="booking-toast" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">confirmation_number</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

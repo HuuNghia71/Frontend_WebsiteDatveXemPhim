@@ -160,7 +160,7 @@
                 <button
                   type="button"
                   class="ticket-slot-btn tabular-nums"
-                  (click)="bookNow.emit(movie)"
+                  (click)="bookShowtime.emit({ movie: movie, suatChieuId: slot.suatChieuId })"
                 >
                   <strong class="slot-time">{{ formatTimeHHMM(slot.thoiGianBatDau) }}</strong>
                   <span class="slot-room">{{ room.tenPhong }}</span>

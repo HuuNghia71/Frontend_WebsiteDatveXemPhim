@@ -21,6 +21,7 @@ export class MovieDetailModal {
   @Output() closeModal = new EventEmitter<void>();
   @Output() watchTrailer = new EventEmitter<Phim>();
   @Output() bookNow = new EventEmitter<Phim>();
+  @Output() bookShowtime = new EventEmitter<{ movie: Phim; suatChieuId: number }>();
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
