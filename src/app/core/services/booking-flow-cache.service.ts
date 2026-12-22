@@ -97,6 +97,14 @@ export class BookingFlowCacheService {
     return entry.value;
   }
 
+  invalidateSeatMap(suatChieuId?: number): void {
+    if (typeof suatChieuId === 'number' && suatChieuId > 0) {
+      this.seatMapsById.delete(suatChieuId);
+    } else {
+      this.seatMapsById.clear();
+    }
+  }
+
   // ==================== PREWARM 3D SIMULATOR + YOUTUBE TRAILER ====================
 
   /**

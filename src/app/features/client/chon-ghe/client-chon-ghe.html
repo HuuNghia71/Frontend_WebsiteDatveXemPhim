@@ -258,7 +258,13 @@
           <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
           <h2 id="confirm-modal-title">Xác nhận giữ ghế</h2>
         </div>
-        <button type="button" class="confirm-close-btn" aria-label="Đóng" (click)="closeConfirmModal()">
+        <button
+          type="button"
+          class="confirm-close-btn"
+          aria-label="Đóng"
+          [disabled]="isHoldingSeats()"
+          (click)="closeConfirmModal()"
+        >
           <span class="material-symbols-outlined">close</span>
         </button>
       </header>
@@ -279,15 +285,32 @@
         </div>
 
         <p class="confirm-hint">
-          Ghế sẽ được giữ trong 5 phút ngay khi bạn tiếp tục sang bước chọn bắp nước &amp; thanh toán.
+          Ghế sẽ được khóa tạm trong 5 phút trên hệ thống ngay khi bạn tiếp tục sang bước chọn bắp nước &amp; thanh toán.
         </p>
       </div>
 
       <footer class="confirm-footer">
-        <button type="button" class="confirm-btn-cancel" (click)="closeConfirmModal()">Kiểm tra lại</button>
-        <button type="button" class="confirm-btn-ok" (click)="proceedToPayment()">
-          <span>Đồng ý tiếp tục</span>
-          <span class="material-symbols-outlined">arrow_forward</span>
+        <button
+          type="button"
+          class="confirm-btn-cancel"
+          [disabled]="isHoldingSeats()"
+          (click)="closeConfirmModal()"
+        >
+          Kiểm tra lại
+        </button>
+        <button
+          type="button"
+          class="confirm-btn-ok"
+          [disabled]="isHoldingSeats()"
+          (click)="proceedToPayment()"
+        >
+          @if (isHoldingSeats()) {
+            <span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span>
+            <span>Đang giữ ghế...</span>
+          } @else {
+            <span>Đồng ý tiếp tục</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          }
         </button>
       </footer>
     </div>

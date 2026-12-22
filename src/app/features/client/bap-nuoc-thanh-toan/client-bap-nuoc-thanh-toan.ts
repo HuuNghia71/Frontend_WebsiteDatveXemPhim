@@ -11,6 +11,7 @@ import {
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
 import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
+import { GiuGheService } from '../../../core/services/giu-ghe.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SanPhamService } from '../../../core/services/san-pham.service';
@@ -192,6 +193,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   private readonly phimService = inject(PhimService);
   private readonly sanPhamService = inject(SanPhamService);
   private readonly bookingCache = inject(BookingFlowCacheService);
+  private readonly giuGheService = inject(GiuGheService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -214,6 +216,12 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   readonly totalPulseKey = signal(0);
   readonly bumpedKey = signal<string | null>(null);
   private bumpTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Seat hold session (real Backend GiuGhe + DonHang)
+  readonly activeDonHangId = signal<number | null>(null);
+  readonly activeMaDonHang = signal('');
+  readonly isReleasingHold = signal(false);
+  private hasReleasedHold = false;
 
   // Seat hold countdown
   readonly holdSecondsLeft = signal(DEFAULT_HOLD_SECONDS);
@@ -385,11 +393,24 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
             .filter((n) => Number.isFinite(n) && n > 0);
           this.selectedSeatIds.set(parsedIds);
 
+          const rawDonHangId = Number(this.route.snapshot.queryParamMap.get('donHangId'));
+          const donHangId = Number.isFinite(rawDonHangId) && rawDonHangId > 0 ? Math.floor(rawDonHangId) : null;
+          this.hasReleasedHold = false;
+          this.activeDonHangId.set(null);
+          this.activeMaDonHang.set('');
+
           const rawHold = Number(this.route.snapshot.queryParamMap.get('hold'));
           const initialHold =
             Number.isFinite(rawHold) && rawHold >= 30 && rawHold <= DEFAULT_HOLD_SECONDS
               ? Math.floor(rawHold)
               : DEFAULT_HOLD_SECONDS;
+
+          const holdStatus$ = donHangId
+            ? this.giuGheService.getHoldStatus(donHangId).pipe(
+                timeout(12000),
+                catchError(() => of(null))
+              )
+            : of(null);
 
           const cachedSeatMap = this.bookingCache.getSeatMap(suatChieuId);
           const seatMap$ = cachedSeatMap
@@ -454,6 +475,8 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
             seatMap: seatMap$,
             combos: combos$,
             products: products$,
+            holdStatus: holdStatus$,
+            donHangId: of(donHangId),
             initialHold: of(initialHold),
           }).pipe(
             switchMap((res) => {
@@ -483,21 +506,43 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
           this.seatMapData.set(loadedSeatMap);
           this.movie.set(bundle.movie);
 
-          // Validate that selected seats still exist and are available
-          const validIds = new Set(
-            loadedSeatMap.ghes
-              .filter((g) => g.trangThai && g.trangThaiDat === 'trong')
-              .map((g) => g.gheId)
-          );
-          const filteredPicked = this.selectedSeatIds().filter((id) => validIds.has(id));
-          if (filteredPicked.length !== this.selectedSeatIds().length) {
-            this.selectedSeatIds.set(filteredPicked);
-          }
-
           const mapped = this.buildConcessionItems(bundle.combos, bundle.products);
           this.concessions.set(mapped.length > 0 ? mapped : FALLBACK_CONCESSIONS.map((x) => ({ ...x })));
 
-          this.startCountdown(bundle.initialHold);
+          if (bundle.donHangId) {
+            const hs = bundle.holdStatus;
+            if (hs && hs.conHieuLuc && hs.soGiayConLai > 0) {
+              this.activeDonHangId.set(hs.donHangId);
+              this.activeMaDonHang.set(hs.maDonHang);
+
+              // Seats held by this user's own DonHang have trangThaiDat === 'tam-giu' in SQL Server;
+              // keep all active seats belonging to this hold.
+              const activeSeatIds = new Set(
+                loadedSeatMap.ghes.filter((g) => g.trangThai).map((g) => g.gheId)
+              );
+              const heldSeatIds = hs.gheIds.filter((id) => activeSeatIds.has(id));
+              this.selectedSeatIds.set(heldSeatIds);
+              this.startCountdown(hs.soGiayConLai);
+            } else {
+              this.selectedSeatIds.set([]);
+              this.holdSecondsLeft.set(0);
+              this.hasReleasedHold = true;
+              this.showToast('Phiên giữ ghế đã hết hạn (5 phút). Vui lòng quay lại chọn ghế mới.');
+            }
+          } else {
+            // Fallback when navigated directly without a server hold session
+            const validIds = new Set(
+              loadedSeatMap.ghes
+                .filter((g) => g.trangThai && g.trangThaiDat === 'trong')
+                .map((g) => g.gheId)
+            );
+            const filteredPicked = this.selectedSeatIds().filter((id) => validIds.has(id));
+            if (filteredPicked.length !== this.selectedSeatIds().length) {
+              this.selectedSeatIds.set(filteredPicked);
+            }
+            this.startCountdown(bundle.initialHold);
+          }
+
           requestAnimationFrame(() => this.pageReady.set(true));
         },
         error: () => {
@@ -509,6 +554,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopCountdown();
+    this.releaseHoldIfActive();
     if (this.toastTimer) clearTimeout(this.toastTimer);
     if (this.confirmCloseTimer) clearTimeout(this.confirmCloseTimer);
     if (this.paymentProcessTimer) clearTimeout(this.paymentProcessTimer);
@@ -615,27 +661,59 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
 
   // ==================== NAVIGATION & BOOKING CONFIRMATION ====================
 
-  goBackToSeatSelection(): void {
-    const s = this.showtime();
-    const seatsParam = this.selectedSeatIds().join(',');
-    if (s) {
-      void this.router.navigate(['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId], {
-        queryParams: seatsParam ? { seats: seatsParam } : undefined,
-      });
+  private releaseHoldIfActive(onDone?: () => void): void {
+    const donHangId = this.activeDonHangId();
+    if (!donHangId || this.hasReleasedHold || this.modalStep() === 'success') {
+      onDone?.();
       return;
     }
-    void this.router.navigate(['/phim']);
+
+    this.hasReleasedHold = true;
+    const suatChieuId = this.showtime()?.suatChieuId;
+    this.bookingCache.invalidateSeatMap(suatChieuId);
+
+    this.giuGheService
+      .releaseHold(donHangId)
+      .pipe(catchError(() => of(null)))
+      .subscribe(() => {
+        this.activeDonHangId.set(null);
+        onDone?.();
+      });
+  }
+
+  goBackToSeatSelection(): void {
+    if (this.isReleasingHold()) return;
+    const s = this.showtime();
+    const seatsParam = this.selectedSeatIds().join(',');
+    this.isReleasingHold.set(true);
+
+    this.releaseHoldIfActive(() => {
+      this.isReleasingHold.set(false);
+      if (s) {
+        void this.router.navigate(['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId], {
+          queryParams: seatsParam ? { seats: seatsParam } : undefined,
+        });
+        return;
+      }
+      void this.router.navigate(['/phim']);
+    });
   }
 
   goBackToShowtimes(): void {
+    if (this.isReleasingHold()) return;
     const s = this.showtime();
-    if (s) {
-      void this.router.navigate(['/dat-ve', s.phimId], {
-        queryParams: { suatChieuId: s.suatChieuId },
-      });
-      return;
-    }
-    void this.router.navigate(['/phim']);
+    this.isReleasingHold.set(true);
+
+    this.releaseHoldIfActive(() => {
+      this.isReleasingHold.set(false);
+      if (s) {
+        void this.router.navigate(['/dat-ve', s.phimId], {
+          queryParams: { suatChieuId: s.suatChieuId },
+        });
+        return;
+      }
+      void this.router.navigate(['/phim']);
+    });
   }
 
   openConfirmModal(): void {
@@ -707,8 +785,10 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
 
     if (this.paymentProcessTimer) clearTimeout(this.paymentProcessTimer);
     this.paymentProcessTimer = setTimeout(() => {
+      const serverCode = this.activeMaDonHang();
       const randNum = Math.floor(10000 + Math.random() * 90000);
-      this.bookingCode.set(`#AURA-${randNum}`);
+      this.bookingCode.set(serverCode ? `#${serverCode}` : `#AURA-${randNum}`);
+      this.stopCountdown();
       this.isProcessingPayment.set(false);
       this.modalStep.set('success');
       this.paymentProcessTimer = null;
@@ -764,7 +844,12 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
       if (next <= 0) {
         this.holdSecondsLeft.set(0);
         this.stopCountdown();
-        this.showToast('Hết thời gian giữ ghế. Vui lòng quay lại chọn ghế mới.');
+        if (this.showConfirmModal() && this.modalStep() === 'checkout') {
+          this.closeConfirmModal();
+        }
+        this.releaseHoldIfActive();
+        this.selectedSeatIds.set([]);
+        this.showToast('Hết thời gian giữ ghế (5 phút). Ghế đã được nhả tự động — vui lòng chọn lại ghế.');
       } else {
         this.holdSecondsLeft.set(next);
       }

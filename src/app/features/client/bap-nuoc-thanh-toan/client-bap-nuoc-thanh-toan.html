@@ -31,9 +31,14 @@
       <div class="checkout-container">
         <!-- Back Navigation + 3-Step Progress Indicator + Countdown -->
         <div class="checkout-nav-bar anim-top">
-          <button type="button" class="back-seats-btn" (click)="goBackToSeatSelection()">
+          <button
+            type="button"
+            class="back-seats-btn"
+            [disabled]="isReleasingHold()"
+            (click)="goBackToSeatSelection()"
+          >
             <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-            <span>Chọn lại ghế</span>
+            <span>{{ isReleasingHold() ? 'Đang nhả ghế...' : 'Chọn lại ghế' }}</span>
           </button>
 
           <div class="nav-right-group">
@@ -220,9 +225,15 @@
                   }
                 } @else {
                   <div class="breakdown-empty-seat">
-                    <span>Bạn chưa chọn ghế cho suất chiếu này.</span>
+                    <span>
+                      {{
+                        holdSecondsLeft() === 0
+                          ? 'Phiên giữ ghế (5 phút) đã hết hạn.'
+                          : 'Bạn chưa chọn ghế cho suất chiếu này.'
+                      }}
+                    </span>
                     <button type="button" class="inline-pick-btn" (click)="goBackToSeatSelection()">
-                      Chọn ghế ngay
+                      Chọn lại ghế
                     </button>
                   </div>
                 }

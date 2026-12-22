@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   HostListener,
@@ -16,7 +17,9 @@ import {
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
 import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
+import { GiuGheService } from '../../../core/services/giu-ghe.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
+import { SeatRealtimeService } from '../../../core/services/seat-realtime.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
 
@@ -41,6 +44,8 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   private readonly suatChieuService = inject(SuatChieuService);
   private readonly phongChieuService = inject(PhongChieuService);
   private readonly bookingCache = inject(BookingFlowCacheService);
+  private readonly giuGheService = inject(GiuGheService);
+  private readonly seatRealtime = inject(SeatRealtimeService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -59,11 +64,17 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   // Payment confirmation preview modal
   readonly showConfirmModal = signal(false);
   readonly isConfirmClosing = signal(false);
+  readonly isHoldingSeats = signal(false);
   private confirmCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Floating toast
   readonly toastMessage = signal('');
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Real-time fallback sync timer (only polls if SignalR is temporarily disconnected)
+  private fallbackSyncTimer: ReturnType<typeof setInterval> | null = null;
+  private isRefreshingSeatMap = false;
+  private pendingRefreshAgain = false;
 
   readonly showtime = computed<SuatChieuDetail | null>(() => this.seatMapData()?.suatChieu ?? null);
 
@@ -145,6 +156,16 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   onEscapeKey(): void {
     if (this.showConfirmModal()) {
       this.closeConfirmModal();
+    }
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') {
+      const id = this.showtime()?.suatChieuId;
+      if (id) {
+        this.refreshLiveSeatMap(id, true);
+      }
     }
   }
 
@@ -246,6 +267,9 @@ export class ClientChonGhe implements OnInit, OnDestroy {
           requestAnimationFrame(() => {
             this.stageReady.set(true);
           });
+
+          // Subscribe to instant SignalR updates for this showtime (zero F5 needed!)
+          this.startRealtimeSeatSync(data.suatChieu.suatChieuId);
         },
         error: () => {
           this.isLoading.set(false);
@@ -255,8 +279,36 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopRealtimeSeatSync();
     if (this.confirmCloseTimer) clearTimeout(this.confirmCloseTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
+  }
+
+  private startRealtimeSeatSync(suatChieuId: number): void {
+    this.stopFallbackTimer();
+
+    void this.seatRealtime.connectToShowtime(suatChieuId, () => {
+      this.refreshLiveSeatMap(suatChieuId, true);
+    });
+
+    // Safety net: if SignalR is temporarily disconnected, sync silently every 4s
+    this.fallbackSyncTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.seatRealtime.isConnected) {
+        this.refreshLiveSeatMap(suatChieuId, true);
+      }
+    }, 4000);
+  }
+
+  private stopRealtimeSeatSync(): void {
+    this.stopFallbackTimer();
+    void this.seatRealtime.disconnect();
+  }
+
+  private stopFallbackTimer(): void {
+    if (this.fallbackSyncTimer) {
+      clearInterval(this.fallbackSyncTimer);
+      this.fallbackSyncTimer = null;
+    }
   }
 
   // ==================== 3D SEAT-VIEW SIMULATOR NAVIGATION ("XEM TRƯỚC") ====================
@@ -340,7 +392,7 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   }
 
   closeConfirmModal(): void {
-    if (!this.showConfirmModal() || this.isConfirmClosing()) return;
+    if (!this.showConfirmModal() || this.isConfirmClosing() || this.isHoldingSeats()) return;
     this.isConfirmClosing.set(true);
     if (this.confirmCloseTimer) clearTimeout(this.confirmCloseTimer);
     this.confirmCloseTimer = setTimeout(() => {
@@ -357,22 +409,108 @@ export class ClientChonGhe implements OnInit, OnDestroy {
       this.closeConfirmModal();
       return;
     }
+    if (this.isHoldingSeats()) return;
 
-    this.showConfirmModal.set(false);
-    this.isConfirmClosing.set(false);
-    if (this.confirmCloseTimer) {
-      clearTimeout(this.confirmCloseTimer);
-      this.confirmCloseTimer = null;
-    }
+    this.isHoldingSeats.set(true);
 
-    void this.router.navigate(
-      ['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId, 'bap-nuoc'],
-      {
-        queryParams: {
-          seats: seatIds.join(','),
+    this.giuGheService
+      .holdSeats({
+        suatChieuId: s.suatChieuId,
+        gheIds: seatIds,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isHoldingSeats.set(false);
+          this.bookingCache.invalidateSeatMap(s.suatChieuId);
+
+          this.showConfirmModal.set(false);
+          this.isConfirmClosing.set(false);
+          if (this.confirmCloseTimer) {
+            clearTimeout(this.confirmCloseTimer);
+            this.confirmCloseTimer = null;
+          }
+
+          void this.router.navigate(
+            ['/dat-ve', s.phimId, 'chon-ghe', s.suatChieuId, 'bap-nuoc'],
+            {
+              queryParams: {
+                seats: res.gheIds.join(','),
+                donHangId: res.donHangId,
+              },
+            }
+          );
         },
-      }
-    );
+        error: (err: HttpErrorResponse) => {
+          this.isHoldingSeats.set(false);
+          this.showConfirmModal.set(false);
+          this.isConfirmClosing.set(false);
+          if (this.confirmCloseTimer) {
+            clearTimeout(this.confirmCloseTimer);
+            this.confirmCloseTimer = null;
+          }
+
+          const serverMsg =
+            typeof err?.error === 'object' && err?.error?.message
+              ? String(err.error.message)
+              : err.status === 0
+                ? 'Không kết nối được máy chủ giữ ghế. Vui lòng kiểm tra Backend.'
+                : 'Không thể giữ ghế đã chọn. Vui lòng chọn lại ghế khác.';
+
+          this.showToast(serverMsg, 4600);
+          this.refreshLiveSeatMap(s.suatChieuId);
+        },
+      });
+  }
+
+  private refreshLiveSeatMap(suatChieuId: number, notifyIfConflict = false): void {
+    if (this.isRefreshingSeatMap) {
+      this.pendingRefreshAgain = true;
+      return;
+    }
+    this.isRefreshingSeatMap = true;
+    this.bookingCache.invalidateSeatMap(suatChieuId);
+
+    this.suatChieuService
+      .getSeatMap(suatChieuId)
+      .pipe(catchError(() => of(null)))
+      .subscribe((fresh) => {
+        this.isRefreshingSeatMap = false;
+        if (fresh) {
+          this.seatMapData.set(fresh);
+          this.bookingCache.setSeatMap(suatChieuId, fresh);
+
+          const freeIds = new Set(
+            fresh.ghes
+              .filter((g) => g.trangThai && g.trangThaiDat === 'trong')
+              .map((g) => g.gheId)
+          );
+          const currentPicked = this.selectedSeatIds();
+          const removedIds = currentPicked.filter((id) => !freeIds.has(id));
+          if (removedIds.length > 0) {
+            const remaining = currentPicked.filter((id) => freeIds.has(id));
+            this.selectedSeatIds.set(remaining);
+            this.summaryPulseKey.update((k) => k + 1);
+
+            if (notifyIfConflict) {
+              const seatLookup = new Map(fresh.ghes.map((g) => [g.gheId, g.tenGhe]));
+              const removedNames = removedIds
+                .map((id) => seatLookup.get(id))
+                .filter((name): name is string => !!name);
+              if (removedNames.length > 0) {
+                this.showToast(
+                  `Ghế ${removedNames.join(', ')} vừa được khách khác tạm giữ hoặc đặt.`,
+                  4200
+                );
+              }
+            }
+          }
+        }
+
+        if (this.pendingRefreshAgain) {
+          this.pendingRefreshAgain = false;
+          this.refreshLiveSeatMap(suatChieuId, notifyIfConflict);
+        }
+      });
   }
 
   // ==================== HELPERS ====================
@@ -427,11 +565,11 @@ export class ClientChonGhe implements OnInit, OnDestroy {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
-  private showToast(message: string): void {
+  private showToast(message: string, durationMs = 3400): void {
     this.toastMessage.set(message);
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastMessage.set('');
-    }, 3400);
+    }, durationMs);
   }
 }
