@@ -152,6 +152,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'thanh-toan/ket-qua',
+    loadComponent: () =>
+      import('./features/client/thanh-toan/ket-qua-thanh-toan/client-ket-qua-thanh-toan').then(
+        (m) => m.ClientKetQuaThanhToan
+      ),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

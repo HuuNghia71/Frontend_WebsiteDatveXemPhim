@@ -1,0 +1,127 @@
+<div class="result-shell">
+  <app-client-topbar activeKey="phim" />
+
+  <main class="result-main">
+    @if (isLoading()) {
+      <section class="result-card result-card--center">
+        <span class="material-symbols-outlined spin result-spin-icon">progress_activity</span>
+        <h1>Đang xác thực giao dịch MoMo...</h1>
+        <p>Hệ thống đang kiểm tra chữ ký bảo mật và xuất vé điện tử của bạn.</p>
+      </section>
+    } @else if (isSuccess() && receipt(); as r) {
+      <section class="result-card result-card--ticket">
+        <div class="projector-bar" aria-hidden="true"></div>
+
+        <header class="ticket-header">
+          <div class="ticket-status-badge">
+            <span class="material-symbols-outlined icon-filled">check_circle</span>
+            <span>THANH TOÁN THÀNH CÔNG</span>
+          </div>
+          <h1>Vé Điện Tử AURA CINEMA</h1>
+          <p>{{ statusMessage() }}</p>
+        </header>
+
+        <div class="ticket-body-grid">
+          <!-- Left: Real Scannable Check-in QR -->
+          <div class="ticket-qr-col">
+            <div class="ticket-qr-box">
+              @if (checkInQrUrl()) {
+                <img [src]="checkInQrUrl()" alt="Mã QR soát vé" />
+              }
+            </div>
+            <span class="qr-caption">Xuất trình mã QR này tại quầy soát vé &amp; nhận bắp nước</span>
+            <button type="button" class="copy-code-btn tabular-nums" (click)="copyOrderCode()">
+              <span>#{{ r.maDonHang }}</span>
+              <span class="material-symbols-outlined">content_copy</span>
+            </button>
+          </div>
+
+          <!-- Right: Full Order Details -->
+          <div class="ticket-info-col">
+            <h2 class="ticket-movie-name">{{ r.tenPhim.toUpperCase() }}</h2>
+            <p class="ticket-showtime tabular-nums">
+              {{ formatDateTimeVN(r.thoiGianBatDau) }} • {{ r.tenPhong }}
+            </p>
+
+            <div class="ticket-seats-list">
+              @for (ve of r.ves; track ve.veId) {
+                <div class="seat-ticket-chip tabular-nums">
+                  <strong>Ghế {{ ve.tenGhe }}</strong>
+                  <span>{{ ve.maVe }}</span>
+                </div>
+              }
+            </div>
+
+            <div class="ticket-kv-box">
+              <div class="kv-row">
+                <span>Người nhận</span>
+                <strong>{{ r.hoTenNguoiNhan }} • {{ r.soDienThoaiNguoiNhan }}</strong>
+              </div>
+              <div class="kv-row">
+                <span>Email nhận vé</span>
+                <span>{{ r.emailNguoiNhan }}</span>
+              </div>
+              <div class="kv-row">
+                <span>Phương thức</span>
+                <span class="kv-accent">{{ r.phuongThuc }}</span>
+              </div>
+              <div class="kv-row">
+                <span>Mã giao dịch</span>
+                <span class="tabular-nums">{{ r.maGiaoDich }}</span>
+              </div>
+              @if (r.concessions.length > 0) {
+                <div class="kv-row">
+                  <span>Bắp nước</span>
+                  <span>
+                    @for (c of r.concessions; track c.tenMon; let last = $last) {
+                      {{ c.soLuong }}× {{ c.tenMon }}{{ last ? '' : ', ' }}
+                    }
+                  </span>
+                </div>
+              }
+            </div>
+
+            <div class="ticket-total-bar tabular-nums">
+              <span>Tổng đã thanh toán</span>
+              <strong>{{ formatCurrency(r.tongThanhToan) }}đ</strong>
+            </div>
+          </div>
+        </div>
+
+        <footer class="ticket-actions">
+          <button type="button" class="btn-secondary" (click)="printTicket()">
+            <span class="material-symbols-outlined">print</span>
+            <span>In / Lưu vé</span>
+          </button>
+          <a routerLink="/" class="btn-primary">
+            <span>Về trang chủ</span>
+            <span class="material-symbols-outlined">home</span>
+          </a>
+        </footer>
+      </section>
+    } @else {
+      <section class="result-card result-card--center result-card--fail">
+        <div class="fail-icon-wrap">
+          <span class="material-symbols-outlined">cancel</span>
+        </div>
+        <h1>Thanh toán chưa hoàn tất</h1>
+        <p>{{ statusMessage() }}</p>
+        <div class="fail-actions">
+          @if (retryDonHangId() && retrySuatChieuId() && retryPhimId()) {
+            <button type="button" class="btn-primary" (click)="retryPayment()">
+              <span class="material-symbols-outlined">refresh</span>
+              <span>Thử thanh toán lại</span>
+            </button>
+          }
+          <a routerLink="/phim" class="btn-secondary">
+            <span>Về danh sách phim</span>
+          </a>
+        </div>
+      </section>
+    }
+  </main>
+
+  @if (copiedToast()) {
+    <div class="result-toast" role="status">{{ copiedToast() }}</div>
+  }
+</div>

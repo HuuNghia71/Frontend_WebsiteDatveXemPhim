@@ -1841,6 +1841,84 @@
   }
 }
 
+.momo-sandbox-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background-color: rgba(216, 45, 139, 0.1);
+  border: 1px solid rgba(216, 45, 139, 0.34);
+  font-size: 12px;
+  line-height: 17px;
+  color: #e6cce0;
+  cursor: pointer;
+
+  input { margin-top: 2px; accent-color: #d82d8b; }
+  strong { color: #ffffff; }
+  em { color: #bfa6bc; font-style: normal; }
+}
+
+.confirm-modal-body--scroll {
+  overflow-y: auto;
+}
+
+.eticket-top-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+
+.eticket-qr-wrap {
+  width: 104px;
+  height: 104px;
+  padding: 5px;
+  border-radius: 10px;
+  background-color: #ffffff;
+  flex-shrink: 0;
+
+  img { width: 100%; height: 100%; object-fit: contain; display: block; }
+}
+
+.eticket-top-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inline-copy-btn {
+  margin-left: 6px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(183, 196, 255, 0.3);
+  background: rgba(183, 196, 255, 0.1);
+  color: #dbe3ff;
+  cursor: pointer;
+  vertical-align: middle;
+
+  .material-symbols-outlined { font-size: 14px; }
+}
+
+.eticket-ve-chips {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ve-chip {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background-color: rgba(107, 216, 203, 0.14);
+  border: 1px solid rgba(107, 216, 203, 0.35);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #86f2e4;
+}
+
 /* Toast */
 .checkout-toast {
   position: fixed;

@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import QRCode from 'qrcode';
 import { catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { Phim } from '../../../core/models/phim.model';
 import { Combo, SanPham } from '../../../core/models/san-pham.model';
@@ -10,13 +12,19 @@ import {
   SuatChieuSeatItem,
   SuatChieuSeatMap,
 } from '../../../core/models/suat-chieu.model';
+import { BookingReceipt, InitPaymentResponse } from '../../../core/models/thanh-toan.model';
 import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { GiuGheService } from '../../../core/services/giu-ghe.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SanPhamService } from '../../../core/services/san-pham.service';
 import { SuatChieuService } from '../../../core/services/suat-chieu.service';
+import { ThanhToanService } from '../../../core/services/thanh-toan.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
+import {
+  GatewayConfirmEvent,
+  PaymentGatewayPanel,
+} from '../thanh-toan/payment-gateway-panel/payment-gateway-panel';
 
 type SnackCategoryFilter = 'all' | 'Combo' | 'Bap' | 'Nuoc' | 'Do an';
 type PaymentMethodCode = 'momo' | 'zalopay' | 'atm' | 'card';
@@ -181,7 +189,7 @@ const FALLBACK_CONCESSIONS: CheckoutConcessionItem[] = [
 @Component({
   selector: 'app-client-bap-nuoc-thanh-toan',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ClientTopbar],
+  imports: [CommonModule, FormsModule, RouterLink, ClientTopbar, PaymentGatewayPanel],
   templateUrl: './client-bap-nuoc-thanh-toan.html',
   styleUrl: './client-bap-nuoc-thanh-toan.scss',
 })
@@ -194,6 +202,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   private readonly sanPhamService = inject(SanPhamService);
   private readonly bookingCache = inject(BookingFlowCacheService);
   private readonly giuGheService = inject(GiuGheService);
+  private readonly thanhToanService = inject(ThanhToanService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -227,13 +236,19 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   readonly holdSecondsLeft = signal(DEFAULT_HOLD_SECONDS);
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
 
-  // Checkout & Confirmation modal (2 stages: 'checkout' -> 'success')
+  // Checkout & Confirmation modal (3 stages: 'checkout' -> 'gateway' -> 'success')
   readonly paymentMethods = PAYMENT_METHODS;
   readonly showConfirmModal = signal(false);
   readonly isConfirmClosing = signal(false);
-  readonly modalStep = signal<'checkout' | 'success'>('checkout');
+  readonly modalStep = signal<'checkout' | 'gateway' | 'success'>('checkout');
   readonly isProcessingPayment = signal(false);
   readonly bookingCode = signal('');
+  readonly useMoMoSandbox = signal(true);
+  readonly pendingPaymentInit = signal<InitPaymentResponse | null>(null);
+  readonly gatewayErrorBanner = signal('');
+  readonly completedReceipt = signal<BookingReceipt | null>(null);
+  readonly checkInQrUrl = signal('');
+  private isRedirectingToGateway = false;
 
   // Guest / Customer info & Payment method
   readonly isCustomerLoggedIn = signal(false);
@@ -663,7 +678,12 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
 
   private releaseHoldIfActive(onDone?: () => void): void {
     const donHangId = this.activeDonHangId();
-    if (!donHangId || this.hasReleasedHold || this.modalStep() === 'success') {
+    if (
+      !donHangId ||
+      this.hasReleasedHold ||
+      this.isRedirectingToGateway ||
+      this.modalStep() === 'success'
+    ) {
       onDone?.();
       return;
     }
@@ -732,6 +752,8 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
 
     this.prefillStoredCustomerIfAny();
     this.formErrors.set({});
+    this.gatewayErrorBanner.set('');
+    this.pendingPaymentInit.set(null);
     this.isProcessingPayment.set(false);
     this.modalStep.set('checkout');
     this.isConfirmClosing.set(false);
@@ -758,11 +780,18 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   submitCheckoutPayment(): void {
     if (this.isProcessingPayment()) return;
 
+    const donHangId = this.activeDonHangId();
+    if (!donHangId) {
+      this.showToast('Không tìm thấy phiên giữ ghế hợp lệ. Vui lòng quay lại chọn ghế.');
+      return;
+    }
+
+    const name = this.customerName().trim();
+    const rawPhone = this.customerPhone().replace(/[\s.-]/g, '');
+    const email = this.customerEmail().trim();
+
     if (!this.isCustomerLoggedIn()) {
       const errs: { name?: string; phone?: string; email?: string } = {};
-      const name = this.customerName().trim();
-      const rawPhone = this.customerPhone().replace(/[\s.-]/g, '');
-      const email = this.customerEmail().trim();
 
       if (name.length < 2) {
         errs.name = 'Vui lòng nhập họ và tên người nhận vé.';
@@ -781,18 +810,114 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
     }
 
     this.formErrors.set({});
+    this.gatewayErrorBanner.set('');
     this.isProcessingPayment.set(true);
 
-    if (this.paymentProcessTimer) clearTimeout(this.paymentProcessTimer);
-    this.paymentProcessTimer = setTimeout(() => {
-      const serverCode = this.activeMaDonHang();
-      const randNum = Math.floor(10000 + Math.random() * 90000);
-      this.bookingCode.set(serverCode ? `#${serverCode}` : `#AURA-${randNum}`);
-      this.stopCountdown();
-      this.isProcessingPayment.set(false);
-      this.modalStep.set('success');
-      this.paymentProcessTimer = null;
-    }, 620);
+    const realConcessions = this.pickedConcessions()
+      .filter((c) => c.id > 0)
+      .map((c) => ({
+        kind: c.kind,
+        id: c.id,
+        soLuong: c.qty,
+      }));
+
+    this.thanhToanService
+      .initPayment({
+        donHangId,
+        hoTenNguoiNhan: name || 'Khách hàng Aura Cinema',
+        soDienThoaiNguoiNhan: rawPhone || '0900000000',
+        emailNguoiNhan: email || 'guest@auracinema.local',
+        phuongThuc: this.selectedPaymentMethod(),
+        useMoMoSandbox: this.selectedPaymentMethod() === 'momo' && this.useMoMoSandbox(),
+        concessions: realConcessions,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isProcessingPayment.set(false);
+          this.pendingPaymentInit.set(res);
+
+          if (res.mode === 'momo_redirect' && res.payUrl) {
+            this.isRedirectingToGateway = true;
+            this.showToast('Đang chuyển sang cổng thanh toán MoMo Sandbox...');
+            window.location.href = res.payUrl;
+            return;
+          }
+
+          if (res.warningMessage) {
+            this.showToast(res.warningMessage);
+          }
+          this.modalStep.set('gateway');
+        },
+        error: (err: HttpErrorResponse) => {
+          this.isProcessingPayment.set(false);
+          const msg =
+            typeof err?.error === 'object' && err?.error?.message
+              ? String(err.error.message)
+              : 'Không thể khởi tạo giao dịch thanh toán. Vui lòng thử lại.';
+          this.showToast(msg);
+        },
+      });
+  }
+
+  onGatewayConfirm(ev: GatewayConfirmEvent): void {
+    const pInit = this.pendingPaymentInit();
+    if (!pInit || this.isProcessingPayment()) return;
+
+    this.gatewayErrorBanner.set('');
+    this.isProcessingPayment.set(true);
+
+    this.thanhToanService
+      .confirmMockPayment({
+        donHangId: pInit.donHangId,
+        maGiaoDich: pInit.maGiaoDich,
+        phuongThuc: this.selectedPaymentMethod(),
+        isSuccess: ev.isSuccess,
+        failureReason: ev.failureReason ?? null,
+      })
+      .subscribe({
+        next: (receipt) => {
+          this.isProcessingPayment.set(false);
+          this.completedReceipt.set(receipt);
+          this.bookingCode.set(`#${receipt.maDonHang}`);
+          this.bookingCache.invalidateSeatMap(receipt.suatChieuId);
+          this.stopCountdown();
+          this.modalStep.set('success');
+          void this.generateCheckInQr(receipt);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.isProcessingPayment.set(false);
+          const msg =
+            typeof err?.error === 'object' && err?.error?.message
+              ? String(err.error.message)
+              : 'Giao dịch không thành công. Ghế vẫn được giữ, bạn có thể thử lại.';
+          this.gatewayErrorBanner.set(msg);
+        },
+      });
+  }
+
+  private async generateCheckInQr(receipt: BookingReceipt): Promise<void> {
+    const qrText = receipt.ves[0]?.maQr || `AURA|${receipt.maDonHang}`;
+    try {
+      const url = await QRCode.toDataURL(qrText, {
+        width: 170,
+        margin: 2,
+        color: { dark: '#0b0f10', light: '#ffffff' },
+      });
+      this.checkInQrUrl.set(url);
+    } catch {
+      this.checkInQrUrl.set('');
+    }
+  }
+
+  copyBookingCode(): void {
+    const code = this.completedReceipt()?.maDonHang || this.bookingCode().replace(/^#/, '');
+    if (!code) return;
+    void navigator.clipboard?.writeText(code);
+    this.showToast(`Đã sao chép mã đơn ${code}`);
+  }
+
+  printTicket(): void {
+    window.print();
   }
 
   private prefillStoredCustomerIfAny(): void {

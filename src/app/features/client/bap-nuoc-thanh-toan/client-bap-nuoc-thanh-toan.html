@@ -327,7 +327,7 @@
   >
     <div
       class="cinema-dialog"
-      [class.cinema-dialog--checkout]="modalStep() === 'checkout'"
+      [class.cinema-dialog--checkout]="modalStep() === 'checkout' || modalStep() === 'gateway'"
       [class.is-closing]="isConfirmClosing()"
       role="dialog"
       aria-modal="true"
@@ -340,10 +340,18 @@
         <div class="modal-top-badges">
           <span class="confirm-brand-pill">
             <span class="brand-dot" aria-hidden="true"></span>
-            <span>{{ modalStep() === 'checkout' ? 'AURA CINEMA CHECKOUT' : 'AURA CINEMA E-TICKET' }}</span>
+            <span>
+              {{
+                modalStep() === 'checkout'
+                  ? 'AURA CINEMA CHECKOUT'
+                  : modalStep() === 'gateway'
+                    ? 'CỔNG THANH TOÁN BẢO MẬT'
+                    : 'AURA CINEMA E-TICKET'
+              }}
+            </span>
           </span>
 
-          @if (modalStep() === 'checkout') {
+          @if (modalStep() === 'checkout' || modalStep() === 'gateway') {
             <span class="modal-hold-mini tabular-nums" [class.modal-hold-mini--low]="isCountdownLow()">
               <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
               <span>{{ formattedCountdown() }}</span>
@@ -484,6 +492,21 @@
                   </button>
                 }
               </div>
+
+              @if (selectedPaymentMethod() === 'momo') {
+                <label class="momo-sandbox-toggle">
+                  <input
+                    type="checkbox"
+                    [ngModel]="useMoMoSandbox()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="useMoMoSandbox.set($event)"
+                  />
+                  <span>
+                    Mở cổng <strong>MoMo Sandbox chính thức</strong> (test-payment.momo.vn).
+                    <em>Bỏ chọn nếu muốn quét QR MoMo ngay trong cửa sổ này.</em>
+                  </span>
+                </label>
+              }
             </div>
 
             <!-- Compact Order Recap Bar -->
@@ -528,28 +551,72 @@
             </button>
           </footer>
         </form>
+      } @else if (modalStep() === 'gateway' && pendingPaymentInit(); as pInit) {
+        <!-- STAGE 2: Embedded Payment Gateway (QR MoMo/ZaloPay or Card + OTP) -->
+        <div class="anim-stage-swap">
+          <app-payment-gateway-panel
+            [methodCode]="selectedPaymentMethod()"
+            [paymentInit]="pInit"
+            [movieTitle]="s.tenPhim"
+            [seatsLabel]="selectedSeatsInlineLabel()"
+            [isSubmitting]="isProcessingPayment()"
+            [errorBanner]="gatewayErrorBanner()"
+            [isExpired]="holdSecondsLeft() === 0"
+            (backToCheckout)="modalStep.set('checkout'); gatewayErrorBanner.set('')"
+            (confirmResult)="onGatewayConfirm($event)"
+          />
+        </div>
       } @else {
-        <!-- STAGE 2: Booking Confirmed E-Ticket -->
-        <div class="confirm-modal-body anim-stage-swap">
-          <div class="confirm-check-badge">
-            <span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>
+        <!-- STAGE 3: Booking Confirmed Real E-Ticket with QR Code -->
+        <div class="confirm-modal-body confirm-modal-body--scroll anim-stage-swap">
+          <div class="eticket-top-row">
+            @if (checkInQrUrl()) {
+              <div class="eticket-qr-wrap">
+                <img [src]="checkInQrUrl()" alt="Mã QR check-in vé" />
+              </div>
+            } @else {
+              <div class="confirm-check-badge">
+                <span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>
+              </div>
+            }
+
+            <div class="eticket-top-text">
+              <h3 id="confirm-booking-title" class="confirm-heading confirm-heading--left">Đặt vé thành công!</h3>
+              <p class="confirm-subtext confirm-subtext--left">
+                Mã đơn: <strong class="confirm-code tabular-nums">{{ bookingCode() }}</strong>
+                <button type="button" class="inline-copy-btn" title="Sao chép mã đơn" (click)="copyBookingCode()">
+                  <span class="material-symbols-outlined">content_copy</span>
+                </button>
+              </p>
+              <p class="confirm-subtext confirm-subtext--left">
+                Vé điện tử đã lưu thành công. Xuất trình mã QR khi vào rạp &amp; nhận bắp nước.
+              </p>
+            </div>
           </div>
 
-          <h3 id="confirm-booking-title" class="confirm-heading">Đặt vé thành công!</h3>
-          <p class="confirm-subtext">
-            Mã đặt vé của bạn là <strong class="confirm-code tabular-nums">{{ bookingCode() }}</strong>.
-            Thông tin vé điện tử đã được gửi tới <strong>{{ customerEmail() }}</strong>.
-          </p>
+          @if (completedReceipt(); as rec) {
+            <div class="eticket-ve-chips tabular-nums">
+              @for (ve of rec.ves; track ve.veId) {
+                <span class="ve-chip">{{ ve.tenGhe }} • {{ ve.maVe }}</span>
+              }
+            </div>
+          }
 
           <div class="confirm-ticket-stub">
             <div class="stub-row">
               <span class="stub-k">Người nhận</span>
-              <strong class="stub-v">{{ customerName() }} • {{ customerPhone() }}</strong>
+              <strong class="stub-v">{{ completedReceipt()?.hoTenNguoiNhan || customerName() }} • {{ completedReceipt()?.soDienThoaiNguoiNhan || customerPhone() }}</strong>
             </div>
             <div class="stub-row">
               <span class="stub-k">Thanh toán</span>
-              <span class="stub-v stub-v--highlight">{{ selectedPaymentOption().name }}</span>
+              <span class="stub-v stub-v--highlight">{{ completedReceipt()?.phuongThuc || selectedPaymentOption().name }}</span>
             </div>
+            @if (completedReceipt()?.maGiaoDich) {
+              <div class="stub-row">
+                <span class="stub-k">Mã giao dịch</span>
+                <span class="stub-v tabular-nums">{{ completedReceipt()?.maGiaoDich }}</span>
+              </div>
+            }
             <div class="stub-divider" aria-hidden="true"></div>
             <div class="stub-row">
               <span class="stub-k">Phim</span>
@@ -579,12 +646,13 @@
 
           <div class="confirm-total-box tabular-nums">
             <span>Tổng đã thanh toán</span>
-            <strong>{{ formatCurrency(grandTotal()) }}đ</strong>
+            <strong>{{ formatCurrency(completedReceipt()?.tongThanhToan ?? grandTotal()) }}đ</strong>
           </div>
 
           <div class="confirm-modal-actions">
-            <button type="button" class="confirm-btn-secondary" (click)="closeConfirmModal()">
-              Xem lại đơn
+            <button type="button" class="confirm-btn-secondary" (click)="printTicket()">
+              <span class="material-symbols-outlined" aria-hidden="true">print</span>
+              <span>In vé</span>
             </button>
             <button type="button" class="confirm-btn-primary" (click)="finishBookingAndGoHome()">
               <span>Hoàn tất</span>

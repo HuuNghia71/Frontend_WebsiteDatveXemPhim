@@ -1,0 +1,251 @@
+<div class="gw-wrap">
+  @if (errorBanner) {
+    <div class="gw-alert gw-alert--error" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorBanner }}</span>
+    </div>
+  }
+
+  @if (isQrMode()) {
+    <!-- QR GATEWAY: MoMo / ZaloPay -->
+    <div class="gw-qr-layout" [class.gw-qr-layout--momo]="methodCode === 'momo'" [class.gw-qr-layout--zalopay]="methodCode === 'zalopay'">
+      <div class="gw-qr-card">
+        <div class="gw-brand-bar">
+          <span class="gw-brand-badge">{{ methodCode === 'momo' ? 'MoMo' : 'ZaloPay' }}</span>
+          <span class="gw-brand-sub">Cổng thanh toán QR</span>
+        </div>
+
+        <div class="gw-qr-frame">
+          <span class="qr-corner qr-corner--tl"></span>
+          <span class="qr-corner qr-corner--tr"></span>
+          <span class="qr-corner qr-corner--bl"></span>
+          <span class="qr-corner qr-corner--br"></span>
+          <div class="qr-scan-beam" aria-hidden="true"></div>
+          @if (qrDataUrl()) {
+            <img [src]="qrDataUrl()" alt="Mã QR thanh toán" class="gw-qr-img" />
+          } @else {
+            <div class="gw-qr-placeholder">
+              <span class="material-symbols-outlined spin">progress_activity</span>
+            </div>
+          }
+        </div>
+
+        <div class="gw-waiting-pill">
+          <span class="waiting-dot"></span>
+          <span>Đang chờ xác nhận từ {{ methodCode === 'momo' ? 'ứng dụng MoMo' : 'ví ZaloPay' }}...</span>
+        </div>
+      </div>
+
+      <div class="gw-qr-details">
+        <div class="gw-amount-box tabular-nums">
+          <span class="gw-amt-label">Số tiền thanh toán</span>
+          <strong class="gw-amt-val">{{ formatCurrency(paymentInit.tongThanhToan) }}đ</strong>
+          <span class="gw-tx-code">Mã đơn: #{{ paymentInit.maDonHang }}</span>
+        </div>
+
+        <ol class="gw-steps-list">
+          <li>Mở ứng dụng <strong>{{ methodCode === 'momo' ? 'MoMo' : 'ZaloPay' }}</strong> trên điện thoại.</li>
+          <li>Chọn biểu tượng <strong>Quét mã QR</strong> và hướng camera vào mã bên trái.</li>
+          <li>Kiểm tra số tiền và xác nhận thanh toán.</li>
+        </ol>
+
+        <div class="gw-demo-box">
+          <span class="gw-demo-label">Thao tác xác nhận giao dịch (Demo đồ án)</span>
+          <div class="gw-demo-actions">
+            <button
+              type="button"
+              class="gw-btn-primary"
+              [disabled]="isSubmitting || isExpired"
+              (click)="triggerSuccess()"
+            >
+              @if (isSubmitting) {
+                <span class="material-symbols-outlined spin">progress_activity</span>
+                <span>Đang xuất vé...</span>
+              } @else {
+                <span class="material-symbols-outlined">verified</span>
+                <span>Tôi đã quét &amp; Thanh toán</span>
+              }
+            </button>
+            <button
+              type="button"
+              class="gw-btn-fail"
+              [disabled]="isSubmitting || isExpired"
+              (click)="triggerFailure()"
+            >
+              Giả lập lỗi
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="gw-btn-back" [disabled]="isSubmitting" (click)="backToCheckout.emit()">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Đổi phương thức thanh toán khác</span>
+        </button>
+      </div>
+    </div>
+  } @else {
+    <!-- CARD GATEWAY: ATM Napas / Visa-Mastercard + OTP -->
+    <div class="gw-card-layout">
+      <!-- Live Mini Visual Bank Card -->
+      <div class="visual-card" [class.visual-card--atm]="methodCode === 'atm'" [class.visual-card--intl]="methodCode === 'card'">
+        <div class="vc-top">
+          <span class="vc-chip"></span>
+          <span class="vc-brand">{{ detectedCardBrand() }}</span>
+        </div>
+        <div class="vc-number tabular-nums">{{ formattedCardPreview() }}</div>
+        <div class="vc-bottom">
+          <div class="vc-col">
+            <span class="vc-lbl">CHỦ THẺ</span>
+            <strong>{{ (cardHolder() || 'TEN CHU THE').toUpperCase() }}</strong>
+          </div>
+          <div class="vc-col vc-col--right tabular-nums">
+            <span class="vc-lbl">{{ methodCode === 'atm' ? 'PHÁT HÀNH' : 'HẾT HẠN' }}</span>
+            <strong>{{ cardExpiry() || 'MM/YY' }}</strong>
+          </div>
+        </div>
+      </div>
+
+      @if (cardSubStep() === 'form') {
+        <div class="gw-card-form">
+          <div class="gw-card-head">
+            <div>
+              <strong>{{ methodCode === 'atm' ? 'Thẻ nội địa ATM / Napas' : 'Thẻ quốc tế Visa / Mastercard / JCB' }}</strong>
+              <span class="tabular-nums">Số tiền: {{ formatCurrency(paymentInit.tongThanhToan) }}đ</span>
+            </div>
+            <button type="button" class="gw-sample-btn" (click)="fillSampleCard()">
+              <span class="material-symbols-outlined">auto_fix_high</span>
+              <span>Điền nhanh thẻ mẫu</span>
+            </button>
+          </div>
+
+          @if (methodCode === 'atm') {
+            <div class="bank-pills" role="group" aria-label="Chọn ngân hàng">
+              @for (b of banks; track b.code) {
+                <button
+                  type="button"
+                  class="bank-pill"
+                  [class.bank-pill--active]="selectedBank() === b.code"
+                  (click)="selectBank(b.code)"
+                >
+                  {{ b.name }}
+                </button>
+              }
+            </div>
+          }
+
+          <div class="card-inputs-grid">
+            <label class="card-field card-field--full">
+              <span>Số thẻ (16 số)</span>
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="19"
+                [placeholder]="methodCode === 'atm' ? '9704 3600 0000 1234' : '4532 8810 4429 9012'"
+                [ngModel]="cardNumber()"
+                (ngModelChange)="onCardNumberInput($event)"
+              />
+            </label>
+
+            <label class="card-field card-field--full">
+              <span>Tên chủ thẻ (không dấu)</span>
+              <input
+                type="text"
+                placeholder="NGUYEN VAN A"
+                [ngModel]="cardHolder()"
+                (ngModelChange)="cardHolder.set($event); cardError.set('')"
+              />
+            </label>
+
+            <label class="card-field" [class.card-field--full]="methodCode === 'atm'">
+              <span>{{ methodCode === 'atm' ? 'Ngày phát hành (MM/YY)' : 'Ngày hết hạn (MM/YY)' }}</span>
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="5"
+                placeholder="MM/YY"
+                [ngModel]="cardExpiry()"
+                (ngModelChange)="onCardExpiryInput($event)"
+              />
+            </label>
+
+            @if (methodCode === 'card') {
+              <label class="card-field">
+                <span>Mã bảo mật (CVV)</span>
+                <input
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="4"
+                  placeholder="•••"
+                  [ngModel]="cardCvv()"
+                  (ngModelChange)="cardCvv.set($event); cardError.set('')"
+                />
+              </label>
+            }
+          </div>
+
+          @if (cardError()) {
+            <p class="card-err-msg">{{ cardError() }}</p>
+          }
+
+          <div class="gw-card-footer">
+            <button type="button" class="gw-btn-back-inline" (click)="backToCheckout.emit()">Quay lại</button>
+            <button type="button" class="gw-btn-primary" [disabled]="isExpired" (click)="proceedToOtp()">
+              <span>Tiếp tục xác thực OTP</span>
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      } @else {
+        <!-- OTP Verification Step -->
+        <div class="gw-otp-box">
+          <div class="otp-badge">
+            <span class="material-symbols-outlined">sms</span>
+            <div>
+              <strong>Xác thực 3D-Secure / OTP ngân hàng</strong>
+              <p>Mã OTP 6 số đã được gửi tới SĐT đăng ký thẻ. (Mã test đồ án: <strong>123456</strong>)</p>
+            </div>
+          </div>
+
+          <input
+            type="text"
+            class="otp-input tabular-nums"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="123456"
+            [ngModel]="otpCode()"
+            (ngModelChange)="otpCode.set($event); cardError.set('')"
+          />
+
+          @if (cardError()) {
+            <p class="card-err-msg">{{ cardError() }}</p>
+          }
+
+          <div class="gw-card-footer">
+            <button
+              type="button"
+              class="gw-btn-back-inline"
+              [disabled]="isSubmitting"
+              (click)="cardSubStep.set('form')"
+            >
+              Sửa thẻ
+            </button>
+            <button
+              type="button"
+              class="gw-btn-primary"
+              [disabled]="isSubmitting || isExpired"
+              (click)="submitOtp()"
+            >
+              @if (isSubmitting) {
+                <span class="material-symbols-outlined spin">progress_activity</span>
+                <span>Đang xác thực &amp; xuất vé...</span>
+              } @else {
+                <span class="material-symbols-outlined">lock</span>
+                <span>Xác nhận thanh toán {{ formatCurrency(paymentInit.tongThanhToan) }}đ</span>
+              }
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
