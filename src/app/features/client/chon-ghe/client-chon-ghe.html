@@ -270,7 +270,14 @@
       </header>
 
       <div class="confirm-body">
-        <p class="confirm-movie">{{ s.tenPhim }}</p>
+        <div class="confirm-movie-row">
+          <p class="confirm-movie">{{ s.tenPhim }}</p>
+          @if (hasAgeRestriction()) {
+            <span class="age-pill" [ngClass]="'age-pill--' + ageSeverity()">
+              {{ ageBadgeLabel() }}
+            </span>
+          }
+        </div>
         <p class="confirm-sub">{{ formatShowtimeSubtitle(s) }}</p>
 
         <div class="confirm-summary-card">
@@ -283,6 +290,27 @@
             <strong class="confirm-total tabular-nums">{{ formatCurrency(totalTicketAmount()) }}đ</strong>
           </div>
         </div>
+
+        @if (hasAgeRestriction()) {
+          <div class="age-warning-box" [ngClass]="'age-warning-box--' + ageSeverity()" role="alert">
+            <div class="age-warning-head">
+              <span class="material-symbols-outlined icon-filled" aria-hidden="true">warning</span>
+              <strong>Cảnh báo giới hạn độ tuổi ({{ ageBadgeLabel() }})</strong>
+            </div>
+            <p class="age-warning-desc">{{ ageWarningNotice() }}</p>
+            <label class="age-confirm-check">
+              <input
+                type="checkbox"
+                [checked]="isAgeConfirmed()"
+                [disabled]="isHoldingSeats()"
+                (change)="isAgeConfirmed.set($any($event.target).checked)"
+              />
+              <span>
+                Tôi xác nhận người xem đã <strong>đủ từ {{ ageLimit() }} tuổi trở lên</strong> và đồng ý với quy định kiểm tra độ tuổi của rạp.
+              </span>
+            </label>
+          </div>
+        }
 
         <p class="confirm-hint">
           Ghế sẽ được khóa tạm trong 5 phút trên hệ thống ngay khi bạn tiếp tục sang bước chọn bắp nước &amp; thanh toán.
@@ -301,7 +329,7 @@
         <button
           type="button"
           class="confirm-btn-ok"
-          [disabled]="isHoldingSeats()"
+          [disabled]="isHoldingSeats() || (hasAgeRestriction() && !isAgeConfirmed())"
           (click)="proceedToPayment()"
         >
           @if (isHoldingSeats()) {

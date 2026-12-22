@@ -874,11 +874,137 @@
   gap: 10px;
 }
 
+.confirm-movie-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .confirm-movie {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
   color: #ffffff;
+}
+
+.age-pill {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+
+  &--t18 {
+    background-color: rgba(220, 38, 38, 0.24);
+    border: 1px solid #f87171;
+    color: #fecaca;
+  }
+
+  &--t16 {
+    background-color: rgba(234, 88, 12, 0.24);
+    border: 1px solid #fb923c;
+    color: #fed7aa;
+  }
+
+  &--t13 {
+    background-color: rgba(217, 119, 6, 0.24);
+    border: 1px solid #fbbf24;
+    color: #fde68a;
+  }
+}
+
+.age-warning-box {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &--t18 {
+    background-color: rgba(185, 28, 28, 0.16);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+
+    .age-warning-head {
+      color: #fca5a5;
+    }
+
+    input {
+      accent-color: #ef4444;
+    }
+  }
+
+  &--t16 {
+    background-color: rgba(194, 65, 12, 0.16);
+    border: 1px solid rgba(251, 146, 60, 0.5);
+
+    .age-warning-head {
+      color: #fdba74;
+    }
+
+    input {
+      accent-color: #f97316;
+    }
+  }
+
+  &--t13 {
+    background-color: rgba(180, 83, 9, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.5);
+
+    .age-warning-head {
+      color: #fcd34d;
+    }
+
+    input {
+      accent-color: #f59e0b;
+    }
+  }
+}
+
+.age-warning-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+
+  .material-symbols-outlined {
+    font-size: 18px;
+  }
+}
+
+.age-warning-desc {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #d7dce8;
+}
+
+.age-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #f3f6fc;
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  strong {
+    color: #ffffff;
+  }
 }
 
 .confirm-sub {
@@ -969,6 +1095,12 @@
   border: none;
   background-color: #b7c4ff;
   color: #002171;
+  transition: opacity 150ms ease-out;
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
 }
 
 /* ================= Toast ================= */

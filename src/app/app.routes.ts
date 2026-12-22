@@ -1,9 +1,8 @@
 import { Routes } from '@angular/router';
-import { adminAuthGuard, guestAdminGuard } from './core/guards/admin-auth.guard';
+import { adminAuthGuard } from './core/guards/admin-auth.guard';
 import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
 import { AdminDoAn } from './features/admin/do-an/admin-do-an';
 import { AdminLayout } from './features/admin/layout/admin-layout';
-import { AdminLogin } from './features/admin/login/admin-login';
 import { AdminPhim } from './features/admin/phim/admin-phim';
 import { AdminPhongChieu } from './features/admin/phong-chieu/admin-phong-chieu';
 import { AdminSuatChieu } from './features/admin/suat-chieu/admin-suat-chieu';
@@ -17,8 +16,8 @@ import { AdminPlaceholder } from './shared/components/admin-placeholder/admin-pl
 export const routes: Routes = [
   {
     path: 'admin/login',
-    component: AdminLogin,
-    canActivate: [guestAdminGuard],
+    redirectTo: 'dang-nhap',
+    pathMatch: 'full',
   },
   {
     path: 'admin',
@@ -56,8 +55,10 @@ export const routes: Routes = [
       // Nhóm 3: Bán vé & Dịch vụ
       {
         path: 'don-dat-ve',
-        component: AdminPlaceholder,
-        data: { title: 'Đơn đặt vé', group: 'Bán vé & Dịch vụ', icon: 'confirmation_number' },
+        loadComponent: () =>
+          import('./features/admin/don-dat-ve/admin-don-dat-ve').then(
+            (m) => m.AdminDonDatVe
+          ),
       },
       {
         path: 'thanh-toan',
@@ -157,6 +158,11 @@ export const routes: Routes = [
       import('./features/client/thanh-toan/ket-qua-thanh-toan/client-ket-qua-thanh-toan').then(
         (m) => m.ClientKetQuaThanhToan
       ),
+  },
+  {
+    path: 'dang-nhap',
+    loadComponent: () =>
+      import('./features/client/auth/client-auth').then((m) => m.ClientAuth),
   },
   {
     path: '**',

@@ -65,6 +65,7 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   readonly showConfirmModal = signal(false);
   readonly isConfirmClosing = signal(false);
   readonly isHoldingSeats = signal(false);
+  readonly isAgeConfirmed = signal(false);
   private confirmCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Floating toast
@@ -77,6 +78,36 @@ export class ClientChonGhe implements OnInit, OnDestroy {
   private pendingRefreshAgain = false;
 
   readonly showtime = computed<SuatChieuDetail | null>(() => this.seatMapData()?.suatChieu ?? null);
+
+  readonly ageLimit = computed<number>(() => {
+    const raw = Number(this.showtime()?.gioiHanDoTuoi ?? 0);
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  });
+
+  readonly hasAgeRestriction = computed<boolean>(() => this.ageLimit() > 0);
+
+  readonly ageBadgeLabel = computed<string>(() => {
+    const age = this.ageLimit();
+    return age > 0 ? `T${age}` : 'P';
+  });
+
+  readonly ageSeverity = computed<'t18' | 't16' | 't13'>(() => {
+    const age = this.ageLimit();
+    if (age >= 18) return 't18';
+    if (age >= 16) return 't16';
+    return 't13';
+  });
+
+  readonly ageWarningNotice = computed<string>(() => {
+    const age = this.ageLimit();
+    if (age >= 18) {
+      return 'Phim chỉ dành cho khán giả từ đủ 18 tuổi trở lên (18+). Vui lòng mang theo giấy tờ tùy thân (CCCD / CMND / Thẻ sinh viên) để đối chiếu tại quầy soát vé. Rạp không hoàn tiền nếu khán giả không đủ độ tuổi quy định.';
+    }
+    if (age >= 16) {
+      return 'Phim dành cho khán giả từ đủ 16 tuổi trở lên (16+). Quý khách vui lòng xuất trình giấy tờ tùy thân khi nhân viên kiểm tra độ tuổi tại quầy soát vé.';
+    }
+    return `Phim dành cho khán giả từ đủ ${age} tuổi trở lên (${age}+). Khán giả dưới ${age} tuổi không được phép vào rạp theo quy định phân loại phim.`;
+  });
 
   readonly pricing = computed(() => {
     const s = this.showtime();
@@ -387,6 +418,7 @@ export class ClientChonGhe implements OnInit, OnDestroy {
       clearTimeout(this.confirmCloseTimer);
       this.confirmCloseTimer = null;
     }
+    this.isAgeConfirmed.set(false);
     this.isConfirmClosing.set(false);
     this.showConfirmModal.set(true);
   }
@@ -407,6 +439,10 @@ export class ClientChonGhe implements OnInit, OnDestroy {
     const seatIds = this.selectedSeatIds();
     if (!s || seatIds.length === 0) {
       this.closeConfirmModal();
+      return;
+    }
+    if (this.hasAgeRestriction() && !this.isAgeConfirmed()) {
+      this.showToast(`Vui lòng tích xác nhận đủ từ ${this.ageLimit()} tuổi trở lên trước khi tiếp tục.`);
       return;
     }
     if (this.isHoldingSeats()) return;

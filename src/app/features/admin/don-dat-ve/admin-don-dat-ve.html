@@ -1,0 +1,452 @@
+<div class="bookings-page">
+  <!-- Page Heading & Cross-Link -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý Đơn đặt vé</h1>
+      <p class="page-subtitle">
+        Theo dõi đơn đặt vé trực tuyến, kiểm tra mã vé (MaVe) và soát vé / check-in tại quầy.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="secondary-btn" [disabled]="isLoading()" (click)="loadOrders()">
+        <span class="material-symbols-outlined" [class.spin]="isLoading()" aria-hidden="true">refresh</span>
+        <span>Làm mới</span>
+      </button>
+
+      <a routerLink="/admin/thanh-toan" class="secondary-btn">
+        <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
+        <span>Đối soát Thanh toán</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- 4 KPI Cards -->
+  <section aria-label="Thống kê đơn đặt vé" class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng đơn hôm nay</span>
+      <span class="kpi-value tabular-nums">{{ summary().tongDonHomNay }}</span>
+      <span class="kpi-sub kpi-sub--accent tabular-nums">
+        @if (summary().maDonMoiNhat) {
+          Đơn mới nhất: #{{ summary().maDonMoiNhat }}
+        } @else {
+          Tổng hệ thống: {{ summary().tongDon }} đơn
+        }
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Đã thanh toán</span>
+      <span class="kpi-value kpi-value--secondary tabular-nums">{{ summary().daThanhToan }}</span>
+      <span class="kpi-sub tabular-nums">
+        {{ summary().tyLeDaThanhToan }}% tổng số đơn ({{ summary().tongDon }} đơn)
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Chờ thanh toán</span>
+      <span class="kpi-value kpi-value--warning tabular-nums">{{ summary().choThanhToan }}</span>
+      <span class="kpi-sub">Đang giữ ghế tạm thời (5 phút)</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Đã soát vé / Check-in</span>
+      <span class="kpi-value kpi-value--primary tabular-nums">{{ summary().daSoatVe }}</span>
+      <span class="kpi-sub">Tại quầy rạp Aura Cinema</span>
+    </div>
+  </section>
+
+  <!-- Search + Status Filter Tabs + Date Filter -->
+  <section class="filter-bar" aria-label="Bộ lọc đơn đặt vé">
+    <div class="filter-left">
+      <div role="tablist" aria-label="Lọc theo trạng thái đơn" class="status-tabs">
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'all'"
+          (click)="setStatusTab('all')"
+        >
+          Tất cả
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'paid'"
+          (click)="setStatusTab('paid')"
+        >
+          Đã thanh toán
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'pending'"
+          (click)="setStatusTab('pending')"
+        >
+          Chờ thanh toán
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'cancelled'"
+          (click)="setStatusTab('cancelled')"
+        >
+          Đã hủy
+        </button>
+      </div>
+
+      <label class="search-box">
+        <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+        <input
+          type="search"
+          placeholder="Tìm mã đơn (#AURA...), tên, SĐT, email, mã vé..."
+          aria-label="Tìm kiếm đơn đặt vé"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </label>
+
+      <input
+        type="date"
+        class="date-input"
+        aria-label="Lọc theo ngày đặt"
+        [ngModel]="dateFilter()"
+        (ngModelChange)="dateFilter.set($event)"
+      />
+
+      @if (activeStatus() !== 'all' || searchQuery() || dateFilter()) {
+        <button type="button" class="clear-filter-btn" (click)="clearFilters()">
+          <span class="material-symbols-outlined">filter_alt_off</span>
+          <span>Xóa lọc</span>
+        </button>
+      }
+    </div>
+
+    <span class="table-count-label tabular-nums">
+      Hiển thị {{ filteredOrders().length }} đơn đặt vé
+    </span>
+  </section>
+
+  <!-- Main Table / States -->
+  @if (isLoading()) {
+    <section class="state-card">
+      <span class="material-symbols-outlined spin state-icon">progress_activity</span>
+      <p>Đang tải danh sách đơn đặt vé...</p>
+    </section>
+  } @else if (errorMessage()) {
+    <section class="state-card state-card--error">
+      <span class="material-symbols-outlined state-icon">error</span>
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="primary-btn" (click)="loadOrders()">Thử lại</button>
+    </section>
+  } @else if (filteredOrders().length === 0) {
+    <section class="state-card">
+      <span class="material-symbols-outlined state-icon">confirmation_number</span>
+      <h3>Chưa có đơn đặt vé phù hợp</h3>
+      <p>
+        @if (orders().length === 0) {
+          Chưa có đơn đặt vé nào trong hệ thống. Hãy thử đặt vé ở giao diện khách hàng!
+        } @else {
+          Không tìm thấy đơn đặt vé nào khớp với bộ lọc hiện tại.
+        }
+      </p>
+    </section>
+  } @else {
+    <section aria-label="Danh sách đơn đặt vé" class="table-card">
+      <table class="bookings-table">
+        <thead>
+          <tr>
+            <th>Mã đơn</th>
+            <th>Khách hàng</th>
+            <th>Phim &amp; Suất chiếu</th>
+            <th>Ghế &amp; Bắp nước</th>
+            <th>Tổng tiền</th>
+            <th>Thanh toán</th>
+            <th>Trạng thái vé</th>
+            <th class="col-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of filteredOrders(); track o.donHangId) {
+            <tr>
+              <td>
+                <div class="cell-stack">
+                  <span class="order-code tabular-nums">#{{ o.maDonHang }}</span>
+                  <span class="cell-sub tabular-nums">{{ formatDateTimeVN(o.ngayDat) }}</span>
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack">
+                  <span class="cell-strong">{{ o.hoTenKhach }}</span>
+                  <span class="cell-mono tabular-nums">{{ o.soDienThoai }}</span>
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack">
+                  <span class="cell-strong">{{ o.tenPhim.toUpperCase() }}</span>
+                  <span class="cell-sub tabular-nums">{{ formatShowtimeLine(o) }}</span>
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack">
+                  <span class="cell-mono-strong">Ghế: {{ formatSeatsLine(o) }}</span>
+                  <span class="cell-sub cell-clamp">{{ formatConcessionsLine(o) }}</span>
+                </div>
+              </td>
+
+              <td>
+                <span class="total-amount tabular-nums">{{ formatCurrency(o.tongThanhToan) }}đ</span>
+              </td>
+
+              <td>
+                <div class="cell-stack cell-stack--start">
+                  <span
+                    class="pay-pill"
+                    [class.pay-pill--paid]="isPaid(o.trangThaiDon)"
+                    [class.pay-pill--pending]="isPending(o.trangThaiDon)"
+                    [class.pay-pill--cancelled]="isCancelled(o.trangThaiDon)"
+                  >
+                    {{ payStatusLabel(o.trangThaiDon) }}
+                  </span>
+                  <span class="cell-mono">{{ o.phuongThucThanhToan }}</span>
+                </div>
+              </td>
+
+              <td>
+                <span
+                  class="ticket-pill"
+                  [ngClass]="'ticket-pill--' + ticketStatusClass(o.trangThaiVeTongHop)"
+                >
+                  {{ ticketStatusLabel(o.trangThaiVeTongHop) }}
+                </span>
+              </td>
+
+              <td class="col-right">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn-row-outline"
+                    (click)="openDetailModal(o)"
+                  >
+                    Chi tiết
+                  </button>
+
+                  @if (canCheckIn(o)) {
+                    <button
+                      type="button"
+                      class="btn-row-primary"
+                      [disabled]="busyOrderId() === o.donHangId"
+                      (click)="checkInOrder(o)"
+                    >
+                      {{ busyOrderId() === o.donHangId ? 'Đang xử lý...' : 'Soát vé' }}
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</div>
+
+<!-- Order Detail & Counter Check-in Modal -->
+@if (selectedOrder(); as order) {
+  <div class="modal-backdrop" (click)="closeDetailModal()">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-order-title"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Modal Header -->
+      <header class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title-row">
+            <h2 id="modal-order-title" class="tabular-nums">#{{ order.maDonHang }}</h2>
+            <span
+              class="pay-pill"
+              [class.pay-pill--paid]="isPaid(order.trangThaiDon)"
+              [class.pay-pill--pending]="isPending(order.trangThaiDon)"
+              [class.pay-pill--cancelled]="isCancelled(order.trangThaiDon)"
+            >
+              {{ payStatusLabel(order.trangThaiDon) }}
+            </span>
+          </div>
+          <p class="modal-tx-sub tabular-nums">
+            {{ order.phuongThucThanhToan }} • Mã GD: {{ order.maGiaoDich }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Đóng chi tiết đơn"
+          (click)="closeDetailModal()"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <!-- Scrollable Body -->
+      <div class="modal-body">
+        <!-- Customer & Movie Summary -->
+        <div class="detail-grid">
+          <div class="info-box">
+            <span class="info-box-label">Thông tin khách hàng</span>
+            <strong class="info-box-title">{{ order.hoTenKhach }}</strong>
+            <span class="info-box-mono tabular-nums">{{ order.soDienThoai }}</span>
+            <span class="info-box-sub">{{ order.email }}</span>
+          </div>
+
+          <div class="info-box info-box--movie">
+            @if (order.poster) {
+              <img [src]="order.poster" [alt]="'Poster ' + order.tenPhim" class="detail-poster" />
+            } @else {
+              <div class="detail-poster detail-poster--fallback">
+                <span class="material-symbols-outlined">movie</span>
+              </div>
+            }
+            <div class="movie-meta">
+              <strong class="info-box-title">{{ order.tenPhim.toUpperCase() }}</strong>
+              <span class="info-box-sub tabular-nums">{{ formatShowtimeLine(order) }}</span>
+              <strong class="detail-total tabular-nums">{{ formatCurrency(order.tongThanhToan) }}đ</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tickets List (MaVe) -->
+        <div class="section-block">
+          <span class="info-box-label">Chi tiết từng vé (Mã vé MaVe)</span>
+          @if (order.ves.length > 0) {
+            <div class="tickets-list">
+              @for (ve of order.ves; track $index) {
+                <div class="ticket-row">
+                  <div class="ticket-row-left">
+                    <span class="ticket-mave tabular-nums">{{ ve.maVe }}</span>
+                    <span class="ticket-seat">Ghế {{ ve.tenGhe }} ({{ ve.tenLoaiGhe }})</span>
+                  </div>
+
+                  <div class="ticket-row-right">
+                    <span class="ticket-price tabular-nums">{{ formatCurrency(ve.giaVe) }}đ</span>
+                    <span
+                      class="ticket-pill"
+                      [ngClass]="'ticket-pill--' + ticketStatusClass(ve.trangThai)"
+                    >
+                      {{ ticketStatusLabel(ve.trangThai) }}
+                    </span>
+                    @if (ve.veId > 0 && ve.trangThai === 'Con hieu luc' && isPaid(order.trangThaiDon)) {
+                      <button
+                        type="button"
+                        class="btn-ticket-mini"
+                        title="Soát riêng vé này"
+                        [disabled]="busyOrderId() === order.donHangId"
+                        (click)="checkInOrder(order, ve.veId)"
+                      >
+                        Soát
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="empty-inline-note">Đơn hàng không có vé ghi nhận (đã hết hạn hoặc hủy trước thanh toán).</div>
+          }
+        </div>
+
+        <!-- Concessions -->
+        <div class="combo-box">
+          <div class="combo-box-left">
+            <span class="info-box-label">Bắp nước &amp; Combo đã mua</span>
+            <span class="combo-box-text">{{ formatConcessionsLine(order) }}</span>
+          </div>
+          <span class="combo-box-price tabular-nums">{{ formatCurrency(order.tongTienSanPham) }}đ</span>
+        </div>
+
+        <!-- Inline Cancel Confirmation -->
+        @if (showCancelConfirm()) {
+          <div class="cancel-confirm-banner" role="alert">
+            <div class="cancel-confirm-text">
+              <span class="material-symbols-outlined">warning</span>
+              <span>
+                Xác nhận hủy đơn <strong>#{{ order.maDonHang }}</strong>? Ghế sẽ được mở trống lại ngay lập tức trên sơ đồ phòng chiếu.
+              </span>
+            </div>
+            <div class="cancel-confirm-actions">
+              <button
+                type="button"
+                class="btn-row-outline"
+                [disabled]="busyOrderId() === order.donHangId"
+                (click)="showCancelConfirm.set(false)"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                class="danger-btn"
+                [disabled]="busyOrderId() === order.donHangId"
+                (click)="confirmCancelOrder(order)"
+              >
+                {{ busyOrderId() === order.donHangId ? 'Đang hủy...' : 'Xác nhận hủy đơn' }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Action Footer -->
+      <footer class="modal-footer">
+        @if (canCancelOrder(order) && !showCancelConfirm()) {
+          <button
+            type="button"
+            class="outline-danger-btn"
+            [disabled]="busyOrderId() === order.donHangId"
+            (click)="requestCancelOrder()"
+          >
+            Hủy vé
+          </button>
+        }
+
+        @if (canCheckIn(order)) {
+          <button
+            type="button"
+            class="primary-btn"
+            [disabled]="busyOrderId() === order.donHangId"
+            (click)="checkInOrder(order)"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+            <span>
+              {{
+                busyOrderId() === order.donHangId
+                  ? 'Đang soát vé...'
+                  : 'Soát vé / Check-in tại quầy'
+              }}
+            </span>
+          </button>
+        } @else {
+          <button type="button" class="secondary-btn" (click)="closeDetailModal()">Đóng</button>
+        }
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Toast Notification -->
+@if (toastMessage()) {
+  <div
+    class="admin-toast"
+    [class.admin-toast--error]="toastType() === 'error'"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined icon-filled">
+      {{ toastType() === 'error' ? 'error' : 'check_circle' }}
+    </span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

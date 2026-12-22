@@ -34,7 +34,7 @@
 
   &--prev {
     z-index: 0;
-    animation: none;
+    animation: heroBackdropOut 820ms ease-out forwards;
     transform: scale(1.03);
   }
 
@@ -79,6 +79,15 @@
   to {
     opacity: 0;
     transform: translate3d(65%, 0, 0);
+  }
+}
+
+@keyframes heroBackdropOut {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
   }
 }
 

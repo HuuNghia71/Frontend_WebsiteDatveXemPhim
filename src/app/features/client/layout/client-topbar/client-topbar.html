@@ -37,7 +37,7 @@
       }
     </nav>
 
-    <!-- Right: Swapped Actions — Left: Theme Toggle (Ngày/Đêm), Right: Đăng nhập -->
+    <!-- Right: Theme Toggle + Member/Admin/Login Actions -->
     <div class="topbar-actions">
       <button
         type="button"
@@ -52,12 +52,28 @@
         <span>{{ themeService.isDark() ? 'Sáng' : 'Tối' }}</span>
       </button>
 
-      <button type="button" class="btn-login-primary" (click)="onOpenLogin()">
-        <span class="material-symbols-outlined" aria-hidden="true">
-          {{ isAdminLoggedIn ? 'admin_panel_settings' : 'person' }}
-        </span>
-        <span>{{ isAdminLoggedIn ? 'Quản trị' : 'Đăng nhập' }}</span>
-      </button>
+      @if (isClientLoggedIn) {
+        <div class="client-user-pill">
+          <span class="material-symbols-outlined icon-filled client-user-icon" aria-hidden="true">account_circle</span>
+          <span class="client-user-name">{{ clientDisplayName() }}</span>
+          <button
+            type="button"
+            class="client-logout-btn"
+            title="Đăng xuất tài khoản"
+            aria-label="Đăng xuất tài khoản"
+            (click)="onClientLogout()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      } @else {
+        <button type="button" class="btn-login-primary" (click)="onOpenLogin()">
+          <span class="material-symbols-outlined" aria-hidden="true">
+            {{ isAdminLoggedIn ? 'admin_panel_settings' : 'person' }}
+          </span>
+          <span>{{ isAdminLoggedIn ? 'Quản trị' : 'Đăng nhập' }}</span>
+        </button>
+      }
 
       <button
         type="button"
@@ -89,69 +105,3 @@
     </nav>
   }
 </header>
-
-<!-- Shared Login Modal -->
-@if (showLoginModal()) {
-  <div class="login-backdrop" (click)="closeLoginModal()">
-    <div
-      class="login-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="aura-login-title"
-      (click)="$event.stopPropagation()"
-    >
-      <header class="login-header">
-        <h2 id="aura-login-title">Đăng nhập Aura Cinema</h2>
-        <button
-          type="button"
-          class="login-close-btn"
-          aria-label="Đóng đăng nhập"
-          (click)="closeLoginModal()"
-        >
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </header>
-
-      <form class="login-form" (ngSubmit)="submitLogin()" novalidate>
-        @if (loginError()) {
-          <div class="login-error" role="alert">
-            <span class="material-symbols-outlined">error</span>
-            <span>{{ loginError() }}</span>
-          </div>
-        }
-
-        <label class="login-field">
-          <span>Tên đăng nhập hoặc Email</span>
-          <input
-            type="text"
-            name="identifier"
-            required
-            autocomplete="username"
-            placeholder="admin hoặc email của bạn"
-            [ngModel]="loginIdentifier()"
-            (ngModelChange)="loginIdentifier.set($event)"
-            [disabled]="isLoggingIn()"
-          />
-        </label>
-
-        <label class="login-field">
-          <span>Mật khẩu</span>
-          <input
-            type="password"
-            name="password"
-            required
-            autocomplete="current-password"
-            placeholder="••••••••"
-            [ngModel]="loginPassword()"
-            (ngModelChange)="loginPassword.set($event)"
-            [disabled]="isLoggingIn()"
-          />
-        </label>
-
-        <button type="submit" class="login-submit-btn" [disabled]="isLoggingIn()">
-          {{ isLoggingIn() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
-        </button>
-      </form>
-    </div>
-  </div>
-}

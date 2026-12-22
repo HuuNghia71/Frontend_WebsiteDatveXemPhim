@@ -1,12 +1,24 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
+import {
+  AdminLoginRequest,
+  AdminLoginResponse,
+  AdminProfile,
+  AuthLoginRequest,
+  AuthLoginResponse,
+  ClientUserProfile,
+  CustomerRegisterRequest,
+} from '../models/auth.model';
 import { ApiService } from './api.service';
-import { AdminLoginRequest, AdminLoginResponse, AdminProfile } from '../models/auth.model';
 
 const TOKEN_KEY = 'access_token';
 const EXPIRES_KEY = 'token_expires_at';
 const ADMIN_INFO_KEY = 'admin_info';
+
+const CLIENT_TOKEN_KEY = 'client_token';
+const CLIENT_EXPIRES_KEY = 'client_token_expires_at';
+const CLIENT_USER_KEY = 'client_user';
 
 @Injectable({
   providedIn: 'root',
@@ -16,21 +28,14 @@ export class AuthService {
   private readonly router = inject(Router);
 
   readonly currentAdmin = signal<AdminProfile | null>(this.loadStoredAdmin());
+  readonly currentClient = signal<ClientUserProfile | null>(this.loadStoredClient());
+
+  // ==================== ADMIN AUTH ====================
 
   loginAdmin(payload: AdminLoginRequest): Observable<AdminLoginResponse> {
     return this.api.post<AdminLoginResponse>('auth/admin/login', payload).pipe(
       tap((res) => {
-        const profile: AdminProfile = {
-          taiKhoanId: res.taiKhoanId,
-          tenDangNhap: res.tenDangNhap,
-          email: res.email,
-          vaiTro: res.vaiTro,
-        };
-
-        localStorage.setItem(TOKEN_KEY, res.accessToken);
-        localStorage.setItem(EXPIRES_KEY, res.expiresAt);
-        localStorage.setItem(ADMIN_INFO_KEY, JSON.stringify(profile));
-        this.currentAdmin.set(profile);
+        this.persistAdminSession(res);
       })
     );
   }
@@ -63,7 +68,94 @@ export class AuthService {
 
   logout(): void {
     this.clearSession();
-    void this.router.navigate(['/admin/login']);
+    void this.router.navigate(['/dang-nhap']);
+  }
+
+  // ==================== UNIFIED & CUSTOMER AUTH ====================
+
+  loginUnified(payload: AuthLoginRequest): Observable<AuthLoginResponse> {
+    return this.api.post<AuthLoginResponse>('auth/login', payload).pipe(
+      tap((res) => {
+        if ((res.vaiTro || '').toLowerCase() === 'admin') {
+          this.persistAdminSession({
+            accessToken: res.accessToken,
+            expiresAt: res.expiresAt,
+            taiKhoanId: res.taiKhoanId,
+            tenDangNhap: res.tenDangNhap,
+            email: res.email,
+            vaiTro: res.vaiTro,
+          });
+        } else {
+          this.persistClientSession(res);
+        }
+      })
+    );
+  }
+
+  registerCustomer(payload: CustomerRegisterRequest): Observable<AuthLoginResponse> {
+    return this.api.post<AuthLoginResponse>('auth/register', payload).pipe(
+      tap((res) => {
+        this.persistClientSession(res);
+      })
+    );
+  }
+
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>('auth/forgot-password', { email });
+  }
+
+  isClientAuthenticated(): boolean {
+    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
+    const expiresAt = localStorage.getItem(CLIENT_EXPIRES_KEY);
+    const user = this.currentClient();
+
+    if (!token || !user) {
+      return false;
+    }
+
+    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      this.clearClientSession();
+      return false;
+    }
+
+    return true;
+  }
+
+  logoutClient(): void {
+    this.clearClientSession();
+  }
+
+  // ==================== STORAGE HELPERS ====================
+
+  private persistAdminSession(res: AdminLoginResponse): void {
+    const profile: AdminProfile = {
+      taiKhoanId: res.taiKhoanId,
+      tenDangNhap: res.tenDangNhap,
+      email: res.email,
+      vaiTro: res.vaiTro,
+    };
+
+    localStorage.setItem(TOKEN_KEY, res.accessToken);
+    localStorage.setItem(EXPIRES_KEY, res.expiresAt);
+    localStorage.setItem(ADMIN_INFO_KEY, JSON.stringify(profile));
+    this.currentAdmin.set(profile);
+  }
+
+  private persistClientSession(res: AuthLoginResponse): void {
+    const profile: ClientUserProfile = {
+      taiKhoanId: res.taiKhoanId,
+      khachHangId: res.khachHangId ?? null,
+      tenDangNhap: res.tenDangNhap,
+      hoTen: res.hoTen || res.tenDangNhap,
+      soDienThoai: res.soDienThoai ?? null,
+      email: res.email,
+      vaiTro: res.vaiTro,
+    };
+
+    localStorage.setItem(CLIENT_TOKEN_KEY, res.accessToken);
+    localStorage.setItem(CLIENT_EXPIRES_KEY, res.expiresAt);
+    localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(profile));
+    this.currentClient.set(profile);
   }
 
   private clearSession(): void {
@@ -73,10 +165,34 @@ export class AuthService {
     this.currentAdmin.set(null);
   }
 
+  private clearClientSession(): void {
+    localStorage.removeItem(CLIENT_TOKEN_KEY);
+    localStorage.removeItem(CLIENT_EXPIRES_KEY);
+    localStorage.removeItem(CLIENT_USER_KEY);
+    this.currentClient.set(null);
+  }
+
   private loadStoredAdmin(): AdminProfile | null {
     try {
       const raw = localStorage.getItem(ADMIN_INFO_KEY);
       return raw ? (JSON.parse(raw) as AdminProfile) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private loadStoredClient(): ClientUserProfile | null {
+    try {
+      const raw = localStorage.getItem(CLIENT_USER_KEY);
+      if (!raw) return null;
+      const expiresAt = localStorage.getItem(CLIENT_EXPIRES_KEY);
+      if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+        localStorage.removeItem(CLIENT_TOKEN_KEY);
+        localStorage.removeItem(CLIENT_EXPIRES_KEY);
+        localStorage.removeItem(CLIENT_USER_KEY);
+        return null;
+      }
+      return JSON.parse(raw) as ClientUserProfile;
     } catch {
       return null;
     }

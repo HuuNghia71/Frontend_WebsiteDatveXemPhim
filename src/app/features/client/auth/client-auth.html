@@ -1,0 +1,476 @@
+<div class="auth-theater-shell" [class.is-ready]="pageReady()">
+  <!-- Architectural Movie Theater Atmosphere (Static Zero-Blur Gradients + Mirror Light Sheen) -->
+  <div class="theater-bg" aria-hidden="true">
+    <div class="screen-ambient-glow"></div>
+    <div class="theater-acoustic-ribs"></div>
+
+    <!-- Overhead Projector Light Beam (Pure Gradient — Zero Blur Cost) -->
+    <div class="projector-beam-cone"></div>
+    <div class="projector-beam-core"></div>
+    <div class="projector-lens-glow"></div>
+
+    <!-- One-shot Glossy Mirror Sheen Sweep on Enter -->
+    <div class="auth-stage-sheen"></div>
+
+    <!-- Curved Cinema Screen Horizon Arc -->
+    <div class="screen-horizon-arc"></div>
+
+    <!-- Side 35mm Filmstrip Frame Rails (Static, Ultra-Light) -->
+    <div class="side-filmstrip side-filmstrip--left">
+      <div class="side-filmstrip-track"></div>
+    </div>
+    <div class="side-filmstrip side-filmstrip--right">
+      <div class="side-filmstrip-track"></div>
+    </div>
+
+    <!-- Stylized Tiered Cinema Seats Silhouette at Bottom -->
+    <svg class="theater-seats-svg" viewBox="0 0 1440 160" preserveAspectRatio="none" fill="none">
+      <g opacity="0.55" fill="#191C1E">
+        <rect x="60" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="150" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="240" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="330" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="420" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="946" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="1036" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="1126" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="1216" y="68" width="74" height="54" rx="12"></rect>
+        <rect x="1306" y="68" width="74" height="54" rx="12"></rect>
+      </g>
+      <g opacity="0.88" fill="#131618">
+        <rect x="20" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="118" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="216" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="314" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="412" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="510" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="846" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="944" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="1042" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="1140" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="1238" y="98" width="84" height="66" rx="14"></rect>
+        <rect x="1336" y="98" width="84" height="66" rx="14"></rect>
+      </g>
+      <g class="aisle-lights" fill="#6BD8CB">
+        <circle cx="624" cy="118" r="2.8"></circle>
+        <circle cx="816" cy="118" r="2.8"></circle>
+        <circle cx="634" cy="84" r="2.2"></circle>
+        <circle cx="806" cy="84" r="2.2"></circle>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Minimal Auth Header -->
+  <header class="auth-header">
+    <a routerLink="/" class="auth-brand">
+      @if (!logoFailed()) {
+        <img [src]="logoUrl" alt="Logo AURA CINEMA" class="auth-brand-logo" (error)="logoFailed.set(true)" />
+      } @else {
+        <div class="auth-brand-logo auth-brand-logo--fallback">
+          <span class="material-symbols-outlined icon-filled">movie</span>
+        </div>
+      }
+      <div class="auth-brand-text">
+        <span class="brand-main">AURA</span>
+        <span class="brand-sub">CINEMA</span>
+      </div>
+    </a>
+
+    <a routerLink="/" class="auth-home-btn">
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+      <span>Về trang chủ</span>
+    </a>
+  </header>
+
+  <!-- Centered Two-Column Cinema Premiere Showcase & Auth Card -->
+  <main class="auth-main">
+    <div class="viewfinder-frame">
+      <span class="reticle reticle--tl" aria-hidden="true"></span>
+      <span class="reticle reticle--tr" aria-hidden="true"></span>
+      <span class="reticle reticle--bl" aria-hidden="true"></span>
+      <span class="reticle reticle--br" aria-hidden="true"></span>
+
+      <div class="pass-card">
+        <!-- Glossy Mirror Sheen Passing Across Card Once on Enter -->
+        <div class="card-mirror-sheen" aria-hidden="true"></div>
+
+        <!-- Cinema Screening Pass Top Strip -->
+        <div class="pass-top-strip">
+          <div class="pass-live-indicator">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="pass-mono pass-mono--accent">
+              {{
+                panelMode() === 'register'
+                  ? 'ĐĂNG KÝ THÀNH VIÊN • TÍCH ĐIỂM & ƯU ĐÃI'
+                  : panelMode() === 'forgot'
+                    ? 'BẢO MẬT TÀI KHOẢN • KHÔI PHỤC MẬT KHẨU'
+                    : 'CỔNG THÀNH VIÊN • ĐẶT VÉ TRỰC TUYẾN 24/7'
+              }}
+            </span>
+          </div>
+          <span class="pass-mono">AURA MEMBER PASS</span>
+        </div>
+
+        <!-- Animated Rolling Film Perforations (Top) -->
+        <div class="film-perforations-rail" aria-hidden="true">
+          <div class="film-perforations-track film-perforations-track--fwd"></div>
+        </div>
+
+        <div class="pass-grid">
+          <!-- Left Wing: Cinema Marquee, Fanned Posters & Rolling Film Reel -->
+          <aside class="pass-left-wing">
+            <div class="wing-glow wing-glow--primary" aria-hidden="true"></div>
+            <div class="wing-glow wing-glow--secondary" aria-hidden="true"></div>
+
+            <div class="wing-top">
+              <div class="showing-pill">
+                <span class="material-symbols-outlined" aria-hidden="true">local_activity</span>
+                <span>ĐANG CHIẾU TẠI RẠP</span>
+              </div>
+
+              <!-- Fanned 3 Movie Posters Display -->
+              <div class="poster-fan-stage" aria-hidden="true">
+                <img [src]="fannedPosters()[0].poster" alt="" class="fan-poster fan-poster--left" />
+                <img [src]="fannedPosters()[2].poster" alt="" class="fan-poster fan-poster--right" />
+                <img [src]="fannedPosters()[1].poster" alt="" class="fan-poster fan-poster--center" />
+              </div>
+
+              <!-- Running Cinema Filmstrip Reel (Continuous Horizontal Scroll) -->
+              <div class="mini-film-reel" aria-label="Cuộn phim đang chiếu">
+                <div class="mini-reel-sprockets" aria-hidden="true"></div>
+                <div class="mini-reel-viewport">
+                  <div class="mini-reel-track">
+                    @for (frame of duplicatedReel(); track $index) {
+                      <div class="reel-cell" [title]="frame.title">
+                        <img [src]="frame.poster" [alt]="frame.title" loading="lazy" />
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="mini-reel-sprockets" aria-hidden="true"></div>
+              </div>
+
+              <div class="wing-copy">
+                <h2>Trải nghiệm rạp chiếu đỉnh cao</h2>
+                <p>Đặt vé nhanh, xem trước góc nhìn ghế 3D và tích điểm đổi combo bắp nước.</p>
+              </div>
+            </div>
+
+            <!-- 3 Cinema Member Perks -->
+            <ul class="perks-list">
+              <li class="perk-item">
+                <span class="perk-icon perk-icon--primary">
+                  <span class="material-symbols-outlined" aria-hidden="true">bolt</span>
+                </span>
+                <span>Đặt vé &amp; thanh toán nhanh chóng, tiện lợi</span>
+              </li>
+              <li class="perk-item">
+                <span class="perk-icon perk-icon--secondary">
+                  <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                </span>
+                <span>Hưởng ưu đãi giảm giá &amp; đặc quyền thành viên</span>
+              </li>
+              <li class="perk-item">
+                <span class="perk-icon perk-icon--primary">
+                  <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+                </span>
+                <span>Nhận thông báo sớm lịch chiếu các phim sắp ra mắt</span>
+              </li>
+            </ul>
+
+            <!-- Ticket Stub Serial Footer -->
+            <div class="wing-serial">
+              <span>DOLBY ATMOS • IMAX</span>
+              <span class="serial-code">#AURA-VIP</span>
+            </div>
+          </aside>
+
+          <!-- Right Wing: Auth Panels -->
+          <div class="pass-right-wing">
+            <!-- Status Banners -->
+            @if (errorMessage()) {
+              <div class="auth-alert auth-alert--error" role="alert">
+                <span class="material-symbols-outlined">error</span>
+                <span>{{ errorMessage() }}</span>
+              </div>
+            }
+            @if (successMessage()) {
+              <div class="auth-alert auth-alert--success" role="status">
+                <span class="material-symbols-outlined icon-filled">check_circle</span>
+                <span>{{ successMessage() }}</span>
+              </div>
+            }
+
+            @if (panelMode() === 'login') {
+              <!-- LOGIN PANEL -->
+              <section aria-label="Đăng nhập tài khoản" class="auth-panel anim-panel">
+                <div class="panel-heading">
+                  <h1>ĐĂNG NHẬP</h1>
+                  <p>Đăng nhập bằng tài khoản thành viên hoặc quản trị viên Aura Cinema.</p>
+                </div>
+
+                <form class="auth-form" (ngSubmit)="submitLogin()" novalidate>
+                  <div class="form-field">
+                    <label for="login-email">Email hoặc tên đăng nhập</label>
+                    <div class="input-wrap">
+                      <span class="material-symbols-outlined input-icon" aria-hidden="true">mail</span>
+                      <input
+                        id="login-email"
+                        name="identifier"
+                        type="text"
+                        required
+                        autocomplete="username"
+                        placeholder="name@example.com hoặc tên đăng nhập"
+                        [disabled]="isSubmitting()"
+                        [ngModel]="loginIdentifier()"
+                        (ngModelChange)="loginIdentifier.set($event)"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="login-password">Mật khẩu</label>
+                    <div class="input-wrap">
+                      <span class="material-symbols-outlined input-icon" aria-hidden="true">lock</span>
+                      <input
+                        id="login-password"
+                        name="password"
+                        [type]="showLoginPassword() ? 'text' : 'password'"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Nhập mật khẩu của bạn"
+                        [disabled]="isSubmitting()"
+                        [ngModel]="loginPassword()"
+                        (ngModelChange)="loginPassword.set($event)"
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn"
+                        [attr.aria-label]="showLoginPassword() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                        (click)="showLoginPassword.update(v => !v)"
+                      >
+                        <span class="material-symbols-outlined" aria-hidden="true">
+                          {{ showLoginPassword() ? 'visibility_off' : 'visibility' }}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-between">
+                    <label class="remember-check">
+                      <input
+                        type="checkbox"
+                        name="rememberMe"
+                        [ngModel]="rememberMe()"
+                        (ngModelChange)="rememberMe.set($event)"
+                      />
+                      <span>Ghi nhớ đăng nhập</span>
+                    </label>
+                    <button type="button" class="text-link-btn" (click)="switchPanel('forgot')">
+                      Quên mật khẩu?
+                    </button>
+                  </div>
+
+                  <button type="submit" class="btn-auth-primary" [disabled]="isSubmitting()">
+                    @if (isSubmitting()) {
+                      <span class="material-symbols-outlined spin">progress_activity</span>
+                      <span>Đang xác thực...</span>
+                    } @else {
+                      <span>Đăng nhập</span>
+                    }
+                  </button>
+                </form>
+
+                <div class="auth-divider">
+                  <span></span>
+                  <p>hoặc</p>
+                  <span></span>
+                </div>
+
+                <button type="button" class="btn-google" [disabled]="isSubmitting()" (click)="onGoogleHintClick()">
+                  <svg class="google-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"></path>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"></path>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"></path>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"></path>
+                  </svg>
+                  <span>Đăng nhập bằng Google</span>
+                </button>
+
+                <p class="switch-prompt">
+                  Chưa có tài khoản?
+                  <button type="button" class="text-link-btn" (click)="switchPanel('register')">
+                    Đăng ký ngay
+                  </button>
+                </p>
+              </section>
+            } @else if (panelMode() === 'register') {
+              <!-- REGISTER PANEL -->
+              <section aria-label="Đăng ký tài khoản mới" class="auth-panel anim-panel">
+                <div class="panel-heading">
+                  <h1>ĐĂNG KÝ NGAY</h1>
+                  <p>Tạo tài khoản thành viên Aura Cinema để đặt vé nhanh &amp; tự lưu lịch sử đặt vé.</p>
+                </div>
+
+                <form class="auth-form" (ngSubmit)="submitRegister()" novalidate>
+                  <div class="form-field">
+                    <label for="reg-name">Họ và tên</label>
+                    <div class="input-wrap">
+                      <span class="material-symbols-outlined input-icon" aria-hidden="true">person</span>
+                      <input
+                        id="reg-name"
+                        name="regName"
+                        type="text"
+                        required
+                        autocomplete="name"
+                        placeholder="Nguyễn Minh Anh"
+                        [disabled]="isSubmitting()"
+                        [ngModel]="regName()"
+                        (ngModelChange)="regName.set($event)"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-two-col">
+                    <div class="form-field">
+                      <label for="reg-phone">Số điện thoại</label>
+                      <div class="input-wrap">
+                        <span class="material-symbols-outlined input-icon" aria-hidden="true">call</span>
+                        <input
+                          id="reg-phone"
+                          name="regPhone"
+                          type="tel"
+                          autocomplete="tel"
+                          placeholder="0901 234 567"
+                          [disabled]="isSubmitting()"
+                          [ngModel]="regPhone()"
+                          (ngModelChange)="regPhone.set($event)"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="form-field">
+                      <label for="reg-email">Email</label>
+                      <div class="input-wrap">
+                        <span class="material-symbols-outlined input-icon" aria-hidden="true">mail</span>
+                        <input
+                          id="reg-email"
+                          name="regEmail"
+                          type="email"
+                          required
+                          autocomplete="email"
+                          placeholder="name@example.com"
+                          [disabled]="isSubmitting()"
+                          [ngModel]="regEmail()"
+                          (ngModelChange)="regEmail.set($event)"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="reg-password">Mật khẩu</label>
+                    <div class="input-wrap">
+                      <span class="material-symbols-outlined input-icon" aria-hidden="true">lock</span>
+                      <input
+                        id="reg-password"
+                        name="regPassword"
+                        [type]="showRegPassword() ? 'text' : 'password'"
+                        required
+                        autocomplete="new-password"
+                        placeholder="Tối thiểu 6 ký tự"
+                        [disabled]="isSubmitting()"
+                        [ngModel]="regPassword()"
+                        (ngModelChange)="regPassword.set($event)"
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn"
+                        [attr.aria-label]="showRegPassword() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                        (click)="showRegPassword.update(v => !v)"
+                      >
+                        <span class="material-symbols-outlined" aria-hidden="true">
+                          {{ showRegPassword() ? 'visibility_off' : 'visibility' }}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn-auth-primary" [disabled]="isSubmitting()">
+                    @if (isSubmitting()) {
+                      <span class="material-symbols-outlined spin">progress_activity</span>
+                      <span>Đang tạo tài khoản...</span>
+                    } @else {
+                      <span>Tạo tài khoản</span>
+                    }
+                  </button>
+                </form>
+
+                <p class="switch-prompt">
+                  Đã có tài khoản?
+                  <button type="button" class="text-link-btn" (click)="switchPanel('login')">
+                    Đăng nhập
+                  </button>
+                </p>
+              </section>
+            } @else {
+              <!-- FORGOT PASSWORD PANEL -->
+              <section aria-label="Khôi phục mật khẩu" class="auth-panel anim-panel">
+                <div class="panel-heading">
+                  <h1>QUÊN MẬT KHẨU</h1>
+                  <p>Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu cho bạn.</p>
+                </div>
+
+                <form class="auth-form" (ngSubmit)="submitForgotPassword()" novalidate>
+                  <div class="form-field">
+                    <label for="forgot-email">Email đã đăng ký</label>
+                    <div class="input-wrap">
+                      <span class="material-symbols-outlined input-icon" aria-hidden="true">mail</span>
+                      <input
+                        id="forgot-email"
+                        name="forgotEmail"
+                        type="email"
+                        required
+                        autocomplete="email"
+                        placeholder="name@example.com"
+                        [disabled]="isSubmitting()"
+                        [ngModel]="forgotEmail()"
+                        (ngModelChange)="forgotEmail.set($event)"
+                      />
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn-auth-primary" [disabled]="isSubmitting()">
+                    @if (isSubmitting()) {
+                      <span class="material-symbols-outlined spin">progress_activity</span>
+                      <span>Đang gửi yêu cầu...</span>
+                    } @else {
+                      <span>Gửi liên kết khôi phục</span>
+                    }
+                  </button>
+                </form>
+
+                <p class="switch-prompt">
+                  <button type="button" class="text-link-btn" (click)="switchPanel('login')">
+                    Quay lại đăng nhập
+                  </button>
+                </p>
+              </section>
+            }
+          </div>
+        </div>
+
+        <!-- Animated Rolling Film Perforations (Bottom — reverse direction) -->
+        <div class="film-perforations-rail" aria-hidden="true">
+          <div class="film-perforations-track film-perforations-track--rev"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Minimal Auth Footer -->
+  <footer class="auth-footer">
+    <span>© 2026 Aura Cinema Việt Nam</span>
+    <span>Hotline hỗ trợ: 1900 6017</span>
+  </footer>
+</div>

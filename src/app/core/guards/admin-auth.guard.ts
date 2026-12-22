@@ -10,7 +10,7 @@ export const adminAuthGuard: CanActivateFn = () => {
     return true;
   }
 
-  return router.createUrlTree(['/admin/login']);
+  return router.createUrlTree(['/dang-nhap']);
 };
 
 export const guestAdminGuard: CanActivateFn = () => {

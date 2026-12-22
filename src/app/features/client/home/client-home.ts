@@ -91,6 +91,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
   });
 
   private slideTimer: ReturnType<typeof setInterval> | null = null;
+  private prevClearTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.startAutoSlide();
@@ -133,6 +134,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopAutoSlide();
+    if (this.prevClearTimer) clearTimeout(this.prevClearTimer);
     this.heroObserver?.disconnect();
   }
 
@@ -153,6 +155,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
       if (featured && featured.length > 0) {
         this.bookingCache.setMovies(featured);
         const slides = featured.map((movie, idx) => this.mapMovieToHeroSlide(movie, idx));
+        this.prevHeroSlide.set(null);
         this.heroSlides.set(slides);
         this.activeHeroIndex.set(0);
         this.startAutoSlide();
@@ -224,10 +227,19 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
     this.slideTimer = setInterval(() => {
       const len = this.heroSlides().length;
       if (len > 1) {
-        this.prevHeroSlide.set(this.currentSlide());
+        this.setPreviousSlideTemporarily(this.currentSlide());
         this.activeHeroIndex.update((i) => (i + 1) % len);
       }
     }, 6500);
+  }
+
+  private setPreviousSlideTemporarily(slide: HeroSlide): void {
+    this.prevHeroSlide.set(slide);
+    if (this.prevClearTimer) clearTimeout(this.prevClearTimer);
+    this.prevClearTimer = setTimeout(() => {
+      this.prevHeroSlide.set(null);
+      this.prevClearTimer = null;
+    }, 920);
   }
 
   private stopAutoSlide(): void {
@@ -239,7 +251,7 @@ export class ClientHome implements OnInit, AfterViewInit, OnDestroy {
 
   selectSlide(index: number): void {
     if (index === this.activeHeroIndex()) return;
-    this.prevHeroSlide.set(this.currentSlide());
+    this.setPreviousSlideTemporarily(this.currentSlide());
     this.activeHeroIndex.set(index);
     this.startAutoSlide();
   }
