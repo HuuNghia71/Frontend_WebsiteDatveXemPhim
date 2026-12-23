@@ -157,13 +157,17 @@
           <div class="ticket-slots-grid">
             @for (room of schedule.phongChieus; track room.phongChieuId) {
               @for (slot of room.suatChieus; track slot.suatChieuId) {
+                @let isPast = isPastSlot(slot.thoiGianBatDau) || slot.trangThai.toLowerCase() !== 'dang mo ban';
                 <button
                   type="button"
                   class="ticket-slot-btn tabular-nums"
+                  [class.ticket-slot-btn--past]="isPast"
+                  [disabled]="isPast"
+                  [attr.title]="isPast ? 'Suất chiếu đã qua giờ bắt đầu' : null"
                   (click)="bookShowtime.emit({ movie: movie, suatChieuId: slot.suatChieuId })"
                 >
                   <strong class="slot-time">{{ formatTimeHHMM(slot.thoiGianBatDau) }}</strong>
-                  <span class="slot-room">{{ room.tenPhong }}</span>
+                  <span class="slot-room">{{ isPast ? 'Đã qua giờ' : room.tenPhong }}</span>
                 </button>
               }
             }

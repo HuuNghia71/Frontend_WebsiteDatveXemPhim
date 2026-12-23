@@ -713,8 +713,33 @@ export class AdminSuatChieu implements OnInit, OnDestroy {
 
   // ==================== DISPLAY HELPERS ====================
 
+  isShowtimeEnded(item: SuatChieuDetail): boolean {
+    const end = this.parseLocalDateTime(item.thoiGianKetThuc);
+    return end !== null && end.getTime() < Date.now();
+  }
+
+  isShowtimeRunning(item: SuatChieuDetail): boolean {
+    const start = this.parseLocalDateTime(item.thoiGianBatDau);
+    const end = this.parseLocalDateTime(item.thoiGianKetThuc);
+    if (!start || !end) return false;
+    const now = Date.now();
+    return start.getTime() <= now && now <= end.getTime();
+  }
+
   getStatusBadge(item: SuatChieuDetail): { label: string; cssClass: string } {
     const status = item.trangThai.toLowerCase();
+    if (status === 'da huy') {
+      return { label: 'Đã hủy', cssClass: 'status-pill--cancelled' };
+    }
+    if (status === 'hoan tat') {
+      return { label: 'Hoàn tất', cssClass: 'status-pill--past' };
+    }
+    if (this.isShowtimeEnded(item)) {
+      return { label: 'Đã qua giờ', cssClass: 'status-pill--past' };
+    }
+    if (this.isShowtimeRunning(item)) {
+      return { label: 'Đang chiếu', cssClass: 'status-pill--live' };
+    }
     if (status === 'dang mo ban') {
       const ratio = item.tongSoGhe > 0 ? item.soGheDaDat / item.tongSoGhe : 0;
       if (ratio >= 0.85) {
@@ -724,12 +749,6 @@ export class AdminSuatChieu implements OnInit, OnDestroy {
     }
     if (status === 'da dong') {
       return { label: 'Đã đóng', cssClass: 'status-pill--closed' };
-    }
-    if (status === 'da huy') {
-      return { label: 'Đã hủy', cssClass: 'status-pill--cancelled' };
-    }
-    if (status === 'hoan tat') {
-      return { label: 'Hoàn tất', cssClass: 'status-pill--done' };
     }
     return { label: item.trangThai, cssClass: 'status-pill--closed' };
   }

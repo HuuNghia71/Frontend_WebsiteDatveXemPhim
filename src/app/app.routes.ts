@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminAuthGuard } from './core/guards/admin-auth.guard';
+import { clientAuthGuard } from './core/guards/client-auth.guard';
 import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
 import { AdminDoAn } from './features/admin/do-an/admin-do-an';
 import { AdminLayout } from './features/admin/layout/admin-layout';
@@ -163,6 +164,12 @@ export const routes: Routes = [
     path: 'dang-nhap',
     loadComponent: () =>
       import('./features/client/auth/client-auth').then((m) => m.ClientAuth),
+  },
+  {
+    path: 'tai-khoan',
+    canActivate: [clientAuthGuard],
+    loadComponent: () =>
+      import('./features/client/tai-khoan/client-tai-khoan').then((m) => m.ClientTaiKhoan),
   },
   {
     path: '**',

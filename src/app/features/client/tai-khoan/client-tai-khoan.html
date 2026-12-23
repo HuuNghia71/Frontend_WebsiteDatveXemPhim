@@ -1,0 +1,970 @@
+<div class="member-shell">
+  <!-- Cinematic Theater Atmosphere (Zero-blur GPU-only layers matching /dang-nhap) -->
+  <div class="theater-bg" aria-hidden="true">
+    <div class="screen-ambient-glow"></div>
+    <div class="theater-acoustic-ribs"></div>
+    <div class="projector-beam-cone"></div>
+    <div class="projector-beam-core"></div>
+    <div class="projector-lens-glow"></div>
+    <div class="screen-horizon-arc"></div>
+    <div class="stage-sheen"></div>
+    <div class="side-filmstrip side-filmstrip--left"><div class="side-filmstrip-track"></div></div>
+    <div class="side-filmstrip side-filmstrip--right"><div class="side-filmstrip-track"></div></div>
+  </div>
+
+  <!-- Shared Topbar -->
+  <app-client-topbar activeKey="tai-khoan" />
+
+  <!-- Main Content -->
+  <main class="member-main">
+    @if (isLoading()) {
+      <section class="state-card">
+        <span class="material-symbols-outlined spin state-icon">progress_activity</span>
+        <p>Đang tải thẻ thành viên &amp; lịch sử vé Aura Club...</p>
+      </section>
+    } @else if (errorMessage()) {
+      <section class="state-card state-card--error">
+        <span class="material-symbols-outlined state-icon">error</span>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="btn-primary" (click)="loadOverview()">Thử lại</button>
+      </section>
+    } @else if (profile(); as p) {
+      <!-- 1. AURA MEMBER PASS (Viewfinder Reticles + Glossy Cinema Ticket Pass) -->
+      <section aria-label="Thẻ thành viên và tích điểm" class="pass-frame anim-enter-1">
+        <span class="reticle reticle--tl" aria-hidden="true"></span>
+        <span class="reticle reticle--tr" aria-hidden="true"></span>
+        <span class="reticle reticle--bl" aria-hidden="true"></span>
+        <span class="reticle reticle--br" aria-hidden="true"></span>
+
+        <div class="member-pass-card">
+          <!-- Glossy one-shot mirror sheen sweep -->
+          <div class="pass-sheen" aria-hidden="true"></div>
+
+          <!-- Top Cinema Pass Strip -->
+          <div class="pass-top-strip">
+            <div class="pass-live-tag">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>THẺ THÀNH VIÊN ĐIỆN TỬ • AURA CLUB</span>
+            </div>
+            <span class="pass-code tabular-nums">AURA MEMBER PASS • {{ p.maThanhVien }}</span>
+          </div>
+          <div class="film-perforations" aria-hidden="true"></div>
+
+          <!-- Two-Column Ticket Stub Layout -->
+          <div class="pass-grid">
+            <!-- Left Wing: Member Identity -->
+            <div class="pass-wing-left">
+              <div class="wing-glow wing-glow--top" aria-hidden="true"></div>
+              <div class="wing-glow wing-glow--bottom" aria-hidden="true"></div>
+
+              <div class="identity-row">
+                <div class="avatar-crest">
+                  <span class="avatar-initials">{{ memberInitials() }}</span>
+                </div>
+
+                <div class="identity-info">
+                  <div class="identity-name-row">
+                    <h1 class="member-name">{{ p.hoTen }}</h1>
+                    <span class="tier-pill">
+                      <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                      <span>{{ p.hangThanhVien }}</span>
+                    </span>
+                  </div>
+
+                  <div class="identity-contacts">
+                    <span class="contact-item">
+                      <span class="material-symbols-outlined contact-icon--primary" aria-hidden="true">mail</span>
+                      <span>{{ p.email }}</span>
+                    </span>
+                    <span class="contact-item tabular-nums">
+                      <span class="material-symbols-outlined contact-icon--secondary" aria-hidden="true">call</span>
+                      <span>{{ p.soDienThoai || 'Chưa cập nhật SĐT' }}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="wing-footer-meta">
+                <span class="tabular-nums">THAM GIA: {{ formatDateOnlyVN(p.ngayTao) }}</span>
+                <span class="cinema-format-tag">DOLBY ATMOS • IMAX</span>
+              </div>
+
+              <!-- Ticket Stub Notches on divider -->
+              <span class="stub-notch stub-notch--top" aria-hidden="true"></span>
+              <span class="stub-notch stub-notch--bottom" aria-hidden="true"></span>
+            </div>
+
+            <!-- Right Wing: Loyalty Progress & 3 Stat Tiles -->
+            <div class="pass-wing-right">
+              <div class="loyalty-block">
+                <div class="loyalty-head">
+                  <div class="loyalty-title-wrap">
+                    <span class="loyalty-icon-box">
+                      <span class="material-symbols-outlined" aria-hidden="true">loyalty</span>
+                    </span>
+                    <div class="loyalty-title-text">
+                      <strong>
+                        @if (p.hangTiepTheo) {
+                          Tiến trình lên hạng {{ p.hangTiepTheo }}
+                        } @else {
+                          Bạn đã đạt hạng cao nhất Kim Cương!
+                        }
+                      </strong>
+                      <span class="tabular-nums">
+                        @if (p.hangTiepTheo) {
+                          Còn {{ p.diemConThieu }} điểm nữa • 10,000đ = 1 điểm
+                        } @else {
+                          Đặc quyền tối đa Aura Club • 10,000đ = 1 điểm
+                        }
+                      </span>
+                    </div>
+                  </div>
+                  <span class="loyalty-points tabular-nums">
+                    {{ formatCurrency(p.diemTichLuy) }} / {{ formatCurrency(p.diemMucTieu) }} điểm
+                  </span>
+                </div>
+
+                <!-- Animated Progress Track -->
+                <div class="progress-track">
+                  <div class="progress-fill" [style.width.%]="p.tienTrinhPhanTram"></div>
+                </div>
+
+                <!-- Tier Steps -->
+                <div class="tier-steps">
+                  @for (step of tierSteps; track step.key; let last = $last) {
+                    <span [class.tier-step--active]="p.hangThanhVien === step.key">
+                      {{ step.label }}{{ p.hangThanhVien === step.key ? ' (Hiện tại)' : '' }}
+                    </span>
+                    @if (!last) {
+                      <span class="tier-arrow" aria-hidden="true">→</span>
+                    }
+                  }
+                </div>
+              </div>
+
+              <!-- 3 Compact Stat Tiles -->
+              <div class="stats-grid">
+                <button type="button" class="stat-tile" (click)="switchTab('tickets'); setTicketFilter('watched')">
+                  <span class="stat-icon stat-icon--primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">movie</span>
+                  </span>
+                  <div class="stat-copy">
+                    <span class="stat-label">Đã xem</span>
+                    <strong class="stat-value tabular-nums">{{ p.soPhimDaXem }} phim</strong>
+                  </div>
+                </button>
+
+                <div class="stat-tile stat-tile--static">
+                  <span class="stat-icon stat-icon--secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                  </span>
+                  <div class="stat-copy">
+                    <span class="stat-label">Tổng chi tiêu</span>
+                    <strong class="stat-value tabular-nums">{{ formatCurrency(p.tongChiTieu) }}đ</strong>
+                  </div>
+                </div>
+
+                <button type="button" class="stat-tile" (click)="switchTab('promos')">
+                  <span class="stat-icon stat-icon--primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+                  </span>
+                  <div class="stat-copy">
+                    <span class="stat-label">Ưu đãi mở</span>
+                    <strong class="stat-value tabular-nums">{{ p.soUuDaiMo.toString().padStart(2, '0') }} mã</strong>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="film-perforations" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <!-- 2. Main Member Navigation Tabs -->
+      <nav aria-label="Danh mục tài khoản" class="member-tabs anim-enter-2">
+        <button
+          type="button"
+          class="member-tab-btn"
+          [class.member-tab-btn--active]="activeTab() === 'tickets'"
+          (click)="switchTab('tickets')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+          <span>Vé của tôi</span>
+        </button>
+
+        <button
+          type="button"
+          class="member-tab-btn"
+          [class.member-tab-btn--active]="activeTab() === 'profile'"
+          (click)="switchTab('profile')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">person</span>
+          <span>Hồ sơ cá nhân</span>
+        </button>
+
+        <button
+          type="button"
+          class="member-tab-btn"
+          [class.member-tab-btn--active]="activeTab() === 'reviews'"
+          (click)="switchTab('reviews')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">star</span>
+          <span>Đánh giá của tôi ({{ reviews().length }})</span>
+        </button>
+
+        <button
+          type="button"
+          class="member-tab-btn"
+          [class.member-tab-btn--active]="activeTab() === 'promos'"
+          (click)="switchTab('promos')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">local_offer</span>
+          <span>Kho ưu đãi ({{ promos().length }})</span>
+        </button>
+
+        <button
+          type="button"
+          class="member-tab-btn"
+          [class.member-tab-btn--active]="activeTab() === 'security'"
+          (click)="switchTab('security')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+          <span>Đổi mật khẩu &amp; Bảo mật</span>
+        </button>
+      </nav>
+
+      <!-- 3. Tab Panels -->
+      @for (tKey of [tabAnimKey()]; track tKey) {
+        <!-- TAB 1: VÉ CỦA TÔI & LỊCH SỬ ĐƠN HÀNG -->
+        @if (activeTab() === 'tickets') {
+          <section class="tab-panel anim-tab-in" aria-label="Vé của tôi và lịch sử đơn hàng">
+            <div class="tickets-toolbar">
+              <div class="filter-pills">
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.filter-pill--active]="ticketFilter() === 'upcoming'"
+                  (click)="setTicketFilter('upcoming')"
+                >
+                  Sắp chiếu (<span class="tabular-nums">{{ upcomingCount() }}</span>)
+                </button>
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.filter-pill--active]="ticketFilter() === 'watched'"
+                  (click)="setTicketFilter('watched')"
+                >
+                  Đã xem (<span class="tabular-nums">{{ watchedCount() }}</span>)
+                </button>
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.filter-pill--active]="ticketFilter() === 'cancelled'"
+                  (click)="setTicketFilter('cancelled')"
+                >
+                  Đã hủy (<span class="tabular-nums">{{ cancelledCount() }}</span>)
+                </button>
+              </div>
+
+              <div class="sync-pill">
+                <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+                <span>Đồng bộ tự động theo tài khoản {{ p.maThanhVien }}</span>
+              </div>
+            </div>
+
+            @for (fKey of [filterAnimKey()]; track fKey) {
+              @if (filteredOrders().length === 0) {
+                <div class="empty-box">
+                  <span class="material-symbols-outlined empty-icon">confirmation_number</span>
+                  <h3>
+                    @if (ticketFilter() === 'upcoming') {
+                      Bạn chưa có vé sắp chiếu nào
+                    } @else if (ticketFilter() === 'watched') {
+                      Chưa có lịch sử phim đã xem
+                    } @else {
+                      Không có đơn vé nào đã hủy
+                    }
+                  </h3>
+                  <p>
+                    Đặt vé ngay hôm nay để tích điểm hạng thành viên và nhận vé điện tử QR tức thì!
+                  </p>
+                  <a routerLink="/phim" class="btn-primary">
+                    <span class="material-symbols-outlined">movie</span>
+                    <span>Khám phá phim &amp; Đặt vé ngay</span>
+                  </a>
+                </div>
+              } @else {
+                <div class="tickets-grid">
+                  @for (o of filteredOrders(); track o.donHangId; let i = $index) {
+                    <article class="ticket-card" [style.--i]="i">
+                      <div class="ticket-card-body">
+                        @if (o.poster) {
+                          <img [src]="o.poster" [alt]="o.tenPhim" class="ticket-poster" />
+                        } @else {
+                          <div class="ticket-poster ticket-poster--fallback">
+                            <span class="material-symbols-outlined">movie</span>
+                          </div>
+                        }
+
+                        <div class="ticket-content">
+                          <div class="ticket-top-row">
+                            <span class="ticket-order-code tabular-nums">#{{ o.maDonHang }}</span>
+                            <span
+                              class="ticket-status-pill"
+                              [class.ticket-status-pill--upcoming]="o.statusGroup === 'upcoming'"
+                              [class.ticket-status-pill--watched]="o.statusGroup === 'watched'"
+                              [class.ticket-status-pill--cancelled]="o.statusGroup === 'cancelled'"
+                            >
+                              {{ o.statusLabel }}
+                            </span>
+                          </div>
+
+                          <h3 class="ticket-movie-title">{{ o.tenPhim }}</h3>
+
+                          <div class="ticket-meta-list">
+                            <span class="ticket-meta-item tabular-nums">
+                              <span class="material-symbols-outlined meta-ico--primary">schedule</span>
+                              <span>{{ formatShowtime(o.thoiGianBatDau) }}</span>
+                            </span>
+                            <span class="ticket-meta-item">
+                              <span class="material-symbols-outlined meta-ico--secondary">chair</span>
+                              <span>{{ o.tenPhong }} • Ghế {{ formatSeats(o) }}</span>
+                            </span>
+                            <span class="ticket-meta-item">
+                              <span class="material-symbols-outlined">fastfood</span>
+                              <span>{{ o.concessionsText }}</span>
+                            </span>
+                            <span class="ticket-meta-item tabular-nums">
+                              <span class="material-symbols-outlined">payments</span>
+                              <span>{{ o.phuongThucThanhToan }} (<strong>{{ formatCurrency(o.tongThanhToan) }}đ</strong>)</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="ticket-card-footer">
+                        <span class="ticket-stub-label">
+                          @if (o.statusGroup === 'upcoming') {
+                            E-TICKET READY
+                          } @else if (o.statusGroup === 'watched') {
+                            COMPLETED
+                          } @else {
+                            CANCELLED
+                          }
+                        </span>
+
+                        <div class="ticket-actions">
+                          @if (o.statusGroup === 'upcoming') {
+                            <button type="button" class="btn-primary btn-sm" (click)="openEticketModal(o)">
+                              <span class="material-symbols-outlined">qr_code_2</span>
+                              <span>Xem E-Ticket &amp; QR</span>
+                            </button>
+                            @if (o.canCancel) {
+                              <button type="button" class="btn-outline-danger btn-sm" (click)="openCancelModal(o)">
+                                Hủy vé
+                              </button>
+                            } @else if (o.cancelBlockReason) {
+                              <span class="cancel-locked-note" [title]="o.cancelBlockReason">
+                                <span class="material-symbols-outlined">info</span>
+                                <span>Không thể hủy (&lt;60p)</span>
+                              </span>
+                            }
+                          } @else if (o.statusGroup === 'watched') {
+                            <button type="button" class="btn-secondary btn-sm" (click)="openEticketModal(o)">
+                              Xem chi tiết
+                            </button>
+                            @if (o.canRate) {
+                              <button type="button" class="btn-secondary-accent btn-sm" (click)="openRateModalFromOrder(o)">
+                                <span class="material-symbols-outlined">star</span>
+                                <span>{{ o.daDanhGia ? 'Sửa đánh giá' : 'Đánh giá phim' }}</span>
+                              </button>
+                            }
+                          } @else {
+                            <button type="button" class="btn-secondary btn-sm" (click)="openEticketModal(o)">
+                              Xem lại đơn
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            }
+          </section>
+        }
+
+        <!-- TAB 2: HỒ SƠ CÁ NHÂN -->
+        @if (activeTab() === 'profile') {
+          <section class="tab-panel anim-tab-in split-grid-8-4" aria-label="Hồ sơ cá nhân">
+            <div class="surface-card">
+              <div class="card-head">
+                <h2>Thông tin khách hàng</h2>
+                <p>Cập nhật đầy đủ thông tin để tự động điền sẵn ở Bước 3 Thanh toán khi đặt vé.</p>
+              </div>
+
+              <form class="profile-form" (ngSubmit)="submitProfile()">
+                <div class="form-field">
+                  <label for="prof-name">Họ và tên</label>
+                  <input
+                    id="prof-name"
+                    name="hoTen"
+                    type="text"
+                    required
+                    [ngModel]="profHoTen()"
+                    (ngModelChange)="profHoTen.set($event)"
+                    placeholder="Nguyễn Minh Anh"
+                  />
+                </div>
+
+                <div class="form-field">
+                  <label for="prof-phone">Số điện thoại</label>
+                  <input
+                    id="prof-phone"
+                    name="soDienThoai"
+                    type="tel"
+                    [ngModel]="profSoDienThoai()"
+                    (ngModelChange)="profSoDienThoai.set($event)"
+                    placeholder="0901234567"
+                  />
+                </div>
+
+                <div class="form-field">
+                  <label for="prof-dob">Ngày sinh</label>
+                  <input
+                    id="prof-dob"
+                    name="ngaySinh"
+                    type="date"
+                    [ngModel]="profNgaySinh()"
+                    (ngModelChange)="profNgaySinh.set($event)"
+                  />
+                </div>
+
+                <div class="form-field">
+                  <label for="prof-gender">Giới tính</label>
+                  <select
+                    id="prof-gender"
+                    name="gioiTinh"
+                    [ngModel]="profGioiTinh()"
+                    (ngModelChange)="profGioiTinh.set($event)"
+                  >
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+
+                <div class="form-field form-field--full">
+                  <label for="prof-address">Địa chỉ</label>
+                  <input
+                    id="prof-address"
+                    name="diaChi"
+                    type="text"
+                    [ngModel]="profDiaChi()"
+                    (ngModelChange)="profDiaChi.set($event)"
+                    placeholder="Nhập địa chỉ liên hệ của bạn..."
+                  />
+                </div>
+
+                <div class="form-footer form-field--full">
+                  @if (profileError()) {
+                    <span class="inline-feedback inline-feedback--error">{{ profileError() }}</span>
+                  } @else if (profileMsg()) {
+                    <span class="inline-feedback inline-feedback--success">{{ profileMsg() }}</span>
+                  }
+                  <button type="submit" class="btn-primary ml-auto" [disabled]="isSavingProfile()">
+                    <span class="material-symbols-outlined">save</span>
+                    <span>{{ isSavingProfile() ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ' }}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <aside class="surface-card">
+              <h3 class="aside-title">Tự động đồng bộ đặt vé</h3>
+              <p class="aside-desc">
+                Khi bạn đã đăng nhập, mọi giao dịch giữ ghế và thanh toán sẽ tự động gắn mã tài khoản
+                <strong>{{ p.maThanhVien }}</strong> để đơn hàng xuất hiện ngay trong mục Vé của tôi và tự động cộng điểm tích lũy.
+              </p>
+
+              <div class="aside-info-box">
+                <span class="aside-info-k">EMAIL ĐĂNG KÝ</span>
+                <strong class="aside-info-v">{{ p.email }}</strong>
+              </div>
+
+              <div class="aside-info-box">
+                <span class="aside-info-k">TÊN ĐĂNG NHẬP</span>
+                <strong class="aside-info-v tabular-nums">{{ p.tenDangNhap }}</strong>
+              </div>
+            </aside>
+          </section>
+        }
+
+        <!-- TAB 3: ĐÁNH GIÁ CỦA TÔI -->
+        @if (activeTab() === 'reviews') {
+          <section class="tab-panel anim-tab-in" aria-label="Đánh giá của tôi">
+            <div class="card-head">
+              <h2>Đánh giá phim của tôi</h2>
+              <p>Quản lý các nhận xét và điểm sao bạn đã gửi sau khi xem phim tại Aura Cinema.</p>
+            </div>
+
+            @if (reviews().length === 0) {
+              <div class="empty-box">
+                <span class="material-symbols-outlined empty-icon">reviews</span>
+                <h3>Bạn chưa có đánh giá phim nào</h3>
+                <p>Sau khi xem phim tại rạp, bạn có thể bấm nút "Đánh giá phim" ngay trong tab Vé của tôi → Đã xem.</p>
+                <button type="button" class="btn-secondary" (click)="switchTab('tickets'); setTicketFilter('watched')">
+                  Xem danh sách phim đã xem
+                </button>
+              </div>
+            } @else {
+              <div class="reviews-grid">
+                @for (r of reviews(); track r.danhGiaId; let i = $index) {
+                  <article class="review-card" [style.--i]="i">
+                    @if (r.poster) {
+                      <img [src]="r.poster" [alt]="r.tenPhim" class="review-poster" />
+                    } @else {
+                      <div class="review-poster review-poster--fallback">
+                        <span class="material-symbols-outlined">movie</span>
+                      </div>
+                    }
+
+                    <div class="review-body">
+                      <div class="review-top">
+                        <h3>{{ r.tenPhim }}</h3>
+                        <span class="review-stars" [attr.aria-label]="r.soSao + ' trên 5 sao'">
+                          @for (s of [1, 2, 3, 4, 5]; track s) {
+                            <span
+                              class="material-symbols-outlined"
+                              [class.star-filled]="s <= r.soSao"
+                              [class.star-empty]="s > r.soSao"
+                            >star</span>
+                          }
+                        </span>
+                      </div>
+
+                      <p class="review-comment">{{ r.noiDung }}</p>
+
+                      <div class="review-bottom">
+                        <span class="review-date tabular-nums">{{ formatDateOnlyVN(r.ngayDanhGia) }}</span>
+                        <div class="review-actions">
+                          <button type="button" class="text-btn text-btn--primary" (click)="openEditReviewModal(r)">
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            class="text-btn text-btn--danger"
+                            [disabled]="deletingReviewId() === r.danhGiaId"
+                            (click)="deleteReview(r)"
+                          >
+                            {{ deletingReviewId() === r.danhGiaId ? 'Đang xóa...' : 'Xóa' }}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- TAB 4: KHO ƯU ĐÃI -->
+        @if (activeTab() === 'promos') {
+          <section class="tab-panel anim-tab-in" aria-label="Kho ưu đãi và mã giảm giá">
+            <div class="card-head">
+              <h2>Kho ưu đãi đang mở</h2>
+              <p>Sao chép mã giảm giá còn hiệu lực để áp dụng khi đặt vé tại Aura Cinema.</p>
+            </div>
+
+            @if (promos().length === 0) {
+              <div class="empty-box">
+                <span class="material-symbols-outlined empty-icon">local_offer</span>
+                <h3>Hiện chưa có chương trình khuyến mãi đang mở</h3>
+                <p>Hãy quay lại sau để săn các mã giảm giá vé &amp; combo bắp nước hấp dẫn dành riêng cho thành viên Aura Club!</p>
+              </div>
+            } @else {
+              <div class="promos-grid">
+                @for (km of promos(); track km.khuyenMaiId; let i = $index) {
+                  <article class="promo-card" [style.--i]="i">
+                    <div class="promo-card-top">
+                      <div class="promo-code-row">
+                        <span class="promo-code-pill">{{ km.maKhuyenMai }}</span>
+                        <span class="promo-exp tabular-nums">HSD: {{ formatDateOnlyVN(km.ngayKetThuc) }}</span>
+                      </div>
+                      <span class="promo-discount-badge">{{ formatPromoDiscount(km) }}</span>
+                      <h3 class="promo-title">{{ km.tenKhuyenMai }}</h3>
+                      <p class="promo-cond">{{ km.moTaDieuKien }}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="promo-copy-btn"
+                      [class.promo-copy-btn--copied]="copiedPromoCode() === km.maKhuyenMai"
+                      (click)="copyPromoCode(km.maKhuyenMai)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ copiedPromoCode() === km.maKhuyenMai ? 'check' : 'content_copy' }}
+                      </span>
+                      <span>
+                        {{
+                          copiedPromoCode() === km.maKhuyenMai
+                            ? 'Đã sao chép ' + km.maKhuyenMai
+                            : 'Sao chép mã'
+                        }}
+                      </span>
+                    </button>
+                  </article>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- TAB 5: ĐỔI MẬT KHẨU & BẢO MẬT -->
+        @if (activeTab() === 'security') {
+          <section class="tab-panel anim-tab-in split-grid-7-5" aria-label="Đổi mật khẩu và bảo mật">
+            <div class="surface-card">
+              <div class="card-head">
+                <h2>Đổi mật khẩu</h2>
+                <p>Sử dụng mật khẩu tối thiểu 6 ký tự (khuyến nghị 8+ ký tự) để bảo vệ tài khoản và lịch sử vé.</p>
+              </div>
+
+              <form class="security-form" (ngSubmit)="submitPassword()">
+                <div class="form-field">
+                  <label for="old-pw">Mật khẩu hiện tại</label>
+                  <div class="pw-input-wrap">
+                    <input
+                      id="old-pw"
+                      name="oldPw"
+                      [type]="showOldPw() ? 'text' : 'password'"
+                      required
+                      [ngModel]="oldPassword()"
+                      (ngModelChange)="oldPassword.set($event)"
+                      placeholder="Nhập mật khẩu cũ"
+                    />
+                    <button type="button" class="pw-toggle" (click)="showOldPw.update(v => !v)">
+                      <span class="material-symbols-outlined">{{ showOldPw() ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label for="new-pw">Mật khẩu mới</label>
+                  <div class="pw-input-wrap">
+                    <input
+                      id="new-pw"
+                      name="newPw"
+                      [type]="showNewPw() ? 'text' : 'password'"
+                      required
+                      [ngModel]="newPassword()"
+                      (ngModelChange)="newPassword.set($event)"
+                      placeholder="Tối thiểu 6 ký tự"
+                    />
+                    <button type="button" class="pw-toggle" (click)="showNewPw.update(v => !v)">
+                      <span class="material-symbols-outlined">{{ showNewPw() ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label for="confirm-pw">Xác nhận mật khẩu mới</label>
+                  <div class="pw-input-wrap">
+                    <input
+                      id="confirm-pw"
+                      name="confirmPw"
+                      [type]="showConfirmPw() ? 'text' : 'password'"
+                      required
+                      [ngModel]="confirmPassword()"
+                      (ngModelChange)="confirmPassword.set($event)"
+                      placeholder="Nhập lại mật khẩu mới"
+                    />
+                    <button type="button" class="pw-toggle" (click)="showConfirmPw.update(v => !v)">
+                      <span class="material-symbols-outlined">{{ showConfirmPw() ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-footer">
+                  @if (passwordError()) {
+                    <span class="inline-feedback inline-feedback--error">{{ passwordError() }}</span>
+                  } @else if (passwordMsg()) {
+                    <span class="inline-feedback inline-feedback--success">{{ passwordMsg() }}</span>
+                  }
+                  <button type="submit" class="btn-primary ml-auto" [disabled]="isSavingPassword()">
+                    <span class="material-symbols-outlined">lock_reset</span>
+                    <span>{{ isSavingPassword() ? 'Đang cập nhật...' : 'Cập nhật mật khẩu' }}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <aside class="surface-card">
+              <h3 class="aside-title">Trạng thái tài khoản</h3>
+
+              <div class="security-rows">
+                <div class="security-row">
+                  <span>Trạng thái</span>
+                  <span class="status-active-pill">{{ p.trangThai ? 'Đang hoạt động' : 'Tạm khóa' }}</span>
+                </div>
+                <div class="security-row">
+                  <span>Mã thành viên</span>
+                  <strong class="tabular-nums">{{ p.maThanhVien }}</strong>
+                </div>
+                <div class="security-row">
+                  <span>Ngày tham gia</span>
+                  <strong class="tabular-nums">{{ formatDateOnlyVN(p.ngayTao) }}</strong>
+                </div>
+                <div class="security-row">
+                  <span>Hạng hiện tại</span>
+                  <strong class="text-secondary">{{ p.hangThanhVien }}</strong>
+                </div>
+              </div>
+
+              <button type="button" class="btn-outline-danger w-full" (click)="logoutNow()">
+                <span class="material-symbols-outlined">logout</span>
+                <span>Đăng xuất khỏi thiết bị này</span>
+              </button>
+            </aside>
+          </section>
+        }
+      }
+    }
+  </main>
+
+  <!-- Shared Storefront Footer -->
+  <footer class="member-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        @if (!logoFailed()) {
+          <img [src]="logoUrl" alt="Logo AURA CINEMA" (error)="logoFailed.set(true)" />
+        }
+        <span>AURA CINEMA</span>
+      </div>
+      <span class="footer-info">
+        Hotline đặt vé: 1900 6017 • Hệ thống rạp chiếu phim Aura Cinema Việt Nam
+      </span>
+    </div>
+  </footer>
+</div>
+
+<!-- MODAL 1: E-TICKET & QR -->
+@if (eticketOrder(); as order) {
+  <div class="modal-backdrop" (click)="closeEticketModal()">
+    <div
+      class="modal-dialog modal-dialog--lg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="eticket-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">VÉ ĐIỆN TỬ E-TICKET</span>
+          <h2 id="eticket-modal-title">{{ order.tenPhim }}</h2>
+        </div>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="closeEticketModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="eticket-box">
+        <div class="qr-frame">
+          @if (eticketQrDataUrl()) {
+            <img [src]="eticketQrDataUrl()" alt="Mã QR soát vé" class="qr-img" />
+          } @else {
+            <span class="material-symbols-outlined spin">progress_activity</span>
+          }
+        </div>
+
+        <div class="eticket-meta">
+          <div class="eticket-row">
+            <span>Mã đơn</span>
+            <strong class="mono-primary tabular-nums">#{{ order.maDonHang }}</strong>
+          </div>
+          <div class="eticket-row">
+            <span>Suất chiếu</span>
+            <strong class="tabular-nums">{{ formatShowtime(order.thoiGianBatDau) }}</strong>
+          </div>
+          <div class="eticket-row">
+            <span>Phòng &amp; Ghế</span>
+            <strong class="mono-secondary">{{ order.tenPhong }} • {{ formatSeats(order) }}</strong>
+          </div>
+          <div class="eticket-row">
+            <span>Bắp nước</span>
+            <strong>{{ order.concessionsText }}</strong>
+          </div>
+          <div class="eticket-row">
+            <span>Thanh toán</span>
+            <strong class="tabular-nums">{{ order.phuongThucThanhToan }} • {{ formatCurrency(order.tongThanhToan) }}đ</strong>
+          </div>
+        </div>
+      </div>
+
+      @if (order.ves.length > 0) {
+        <div class="eticket-codes-list">
+          @for (ve of order.ves; track ve.veId) {
+            <div class="eticket-code-row tabular-nums">
+              <span class="mono-primary">{{ ve.maVe }}</span>
+              <span>Ghế {{ ve.tenGhe }} ({{ ve.tenLoaiGhe }})</span>
+              <strong>{{ formatCurrency(ve.giaVe) }}đ</strong>
+            </div>
+          }
+        </div>
+      }
+
+      <p class="modal-note">
+        Đưa mã QR này cho nhân viên soát vé tại quầy để vào phòng chiếu (vui lòng có mặt trước giờ chiếu 15 phút).
+      </p>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-primary" (click)="closeEticketModal()">Đóng</button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- MODAL 2: CANCEL TICKET CONFIRM -->
+@if (cancelTarget(); as target) {
+  <div class="modal-backdrop" (click)="!isCancelling() && cancelTarget.set(null)">
+    <div
+      class="modal-dialog modal-dialog--sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cancel-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow modal-eyebrow--error">HỦY VÉ TRỰC TUYẾN</span>
+          <h2 id="cancel-modal-title">Xác nhận hủy đơn #{{ target.maDonHang }}</h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close-btn"
+          [disabled]="isCancelling()"
+          (click)="cancelTarget.set(null)"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <p class="modal-note">
+        Vé phim <strong>{{ target.tenPhim }}</strong> ({{ formatShowtime(target.thoiGianBatDau) }} • Ghế {{ formatSeats(target) }}) chưa soát và đủ điều kiện hủy trước giờ chiếu tối thiểu 60 phút.
+        Khi xác nhận, hệ thống sẽ tự động nhả ghế real-time trên sơ đồ rạp, hoàn tồn kho bắp nước và chuyển đơn sang mục <strong>Đã hủy</strong>.
+      </p>
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="isCancelling()"
+          (click)="cancelTarget.set(null)"
+        >
+          Giữ lại vé
+        </button>
+        <button
+          type="button"
+          class="btn-danger"
+          [disabled]="isCancelling()"
+          (click)="confirmCancelTicket()"
+        >
+          {{ isCancelling() ? 'Đang hủy vé...' : 'Xác nhận hủy vé' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- MODAL 3: RATE MOVIE -->
+@if (rateTarget(); as rt) {
+  <div class="modal-backdrop" (click)="!isSubmittingRate() && rateTarget.set(null)">
+    <div
+      class="modal-dialog modal-dialog--sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rate-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">ĐÁNH GIÁ TRẢI NGHIỆM</span>
+          <h2 id="rate-modal-title">{{ rt.tenPhim }}</h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close-btn"
+          [disabled]="isSubmittingRate()"
+          (click)="rateTarget.set(null)"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form class="rate-form" (ngSubmit)="submitRateForm()">
+        <div class="form-field">
+          <label>Số sao của bạn ({{ rateStars() }}/5)</label>
+          <div class="star-picker">
+            @for (star of [1, 2, 3, 4, 5]; track star) {
+              <button
+                type="button"
+                class="star-pick-btn"
+                [class.star-pick-btn--active]="star <= rateStars()"
+                (click)="rateStars.set(star)"
+              >
+                <span class="material-symbols-outlined">star</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="rate-comment-input">Nhận xét của bạn</label>
+          <textarea
+            id="rate-comment-input"
+            name="noiDung"
+            rows="4"
+            required
+            [ngModel]="rateComment()"
+            (ngModelChange)="rateComment.set($event)"
+            placeholder="Chia sẻ cảm nhận về nội dung phim, hình ảnh, âm thanh..."
+          ></textarea>
+        </div>
+
+        @if (rateError()) {
+          <span class="inline-feedback inline-feedback--error">{{ rateError() }}</span>
+        }
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isSubmittingRate()"
+            (click)="rateTarget.set(null)"
+          >
+            Hủy
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="isSubmittingRate()">
+            {{ isSubmittingRate() ? 'Đang gửi...' : 'Gửi đánh giá' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div
+    class="member-toast"
+    [class.member-toast--error]="toastType() === 'error'"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined icon-filled">
+      {{ toastType() === 'error' ? 'error' : 'check_circle' }}
+    </span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

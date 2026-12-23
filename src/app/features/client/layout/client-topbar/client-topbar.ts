@@ -25,7 +25,7 @@ export class ClientTopbar {
   private readonly router = inject(Router);
   readonly themeService = inject(ThemeService);
 
-  @Input() activeKey: 'home' | 'phim' | 'khuyen-mai' | 'tin-tuc' | 'gioi-thieu' = 'home';
+  @Input() activeKey: 'home' | 'phim' | 'khuyen-mai' | 'tin-tuc' | 'gioi-thieu' | 'tai-khoan' = 'home';
   @Input() scrollMode = false;
   @Output() sectionSelect = new EventEmitter<string>();
 
@@ -95,5 +95,8 @@ export class ClientTopbar {
   onClientLogout(): void {
     this.mobileMenuOpen.set(false);
     this.authService.logoutClient();
+    if (this.router.url.startsWith('/tai-khoan')) {
+      void this.router.navigate(['/']);
+    }
   }
 }

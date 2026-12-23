@@ -437,17 +437,18 @@
 
               <div class="showtime-slots">
                 @for (slot of room.suatChieus; track slot.suatChieuId) {
-                  <div class="slot-card">
+                  @let isSlotPast = isShowtimeEnded(slot.thoiGianKetThuc);
+                  <div class="slot-card" [class.slot-card--past]="isSlotPast">
                     <div class="slot-time-row">
                       <span class="slot-time tabular-nums">
                         {{ formatTimeHHMM(slot.thoiGianBatDau) }} – {{ formatTimeHHMM(slot.thoiGianKetThuc) }}
                       </span>
                       <span
                         class="slot-status"
-                        [class.slot-status--full]="slot.tongSoGhe > 0 && slot.soGheDaDat / slot.tongSoGhe >= 0.85"
-                        [class.slot-status--closed]="slot.trangThai !== 'Dang mo ban'"
+                        [class.slot-status--full]="!isSlotPast && slot.tongSoGhe > 0 && slot.soGheDaDat / slot.tongSoGhe >= 0.85"
+                        [class.slot-status--closed]="isSlotPast || slot.trangThai !== 'Dang mo ban'"
                       >
-                        {{ getShowtimeStatusLabel(slot.trangThai, slot.soGheDaDat, slot.tongSoGhe) }}
+                        {{ getShowtimeStatusLabel(slot.trangThai, slot.soGheDaDat, slot.tongSoGhe, slot.thoiGianKetThuc) }}
                       </span>
                     </div>
 

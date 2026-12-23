@@ -587,10 +587,27 @@
     color: #a9b2c7;
   }
 
-  &:hover {
+  &:hover:not(:disabled) {
     transform: translateY(-2px);
     border-color: #b7c4ff;
     background-color: rgba(29, 78, 216, 0.24);
+  }
+
+  &--past,
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    border-style: dashed;
+    border-color: rgba(142, 144, 160, 0.28);
+    background-color: rgba(10, 13, 18, 0.65);
+
+    .slot-time {
+      color: #7c8396;
+    }
+
+    .slot-room {
+      color: #6b7285;
+    }
   }
 }
 

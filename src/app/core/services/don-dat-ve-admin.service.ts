@@ -34,10 +34,18 @@ export class DonDatVeAdminService {
     return this.api.get<AdminDonDatVeItem>(`admin/don-dat-ve/${donHangId}`);
   }
 
-  checkIn(donHangId: number, veId?: number): Observable<AdminDonDatVeItem> {
+  checkIn(
+    donHangId: number,
+    veId?: number,
+    forceOverride = false
+  ): Observable<AdminDonDatVeItem> {
+    const payload: { veId?: number; forceOverride: boolean } = { forceOverride };
+    if (veId) {
+      payload.veId = veId;
+    }
     return this.api.post<AdminDonDatVeItem>(
       `admin/don-dat-ve/${donHangId}/soat-ve`,
-      veId ? { veId } : {}
+      payload
     );
   }
 

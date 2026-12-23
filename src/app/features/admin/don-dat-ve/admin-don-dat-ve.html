@@ -56,7 +56,7 @@
     </div>
   </section>
 
-  <!-- Search + Status Filter Tabs + Date Filter -->
+  <!-- Search + Status Filter Tabs + Date Filter (Order / Showtime) -->
   <section class="filter-bar" aria-label="Bộ lọc đơn đặt vé">
     <div class="filter-left">
       <div role="tablist" aria-label="Lọc theo trạng thái đơn" class="status-tabs">
@@ -105,13 +105,24 @@
         />
       </label>
 
-      <input
-        type="date"
-        class="date-input"
-        aria-label="Lọc theo ngày đặt"
-        [ngModel]="dateFilter()"
-        (ngModelChange)="dateFilter.set($event)"
-      />
+      <div class="date-filter-group">
+        <select
+          class="date-mode-select"
+          aria-label="Kiểu lọc ngày"
+          [ngModel]="dateFilterMode()"
+          (ngModelChange)="dateFilterMode.set($event)"
+        >
+          <option value="order">Ngày đặt</option>
+          <option value="showtime">Ngày chiếu</option>
+        </select>
+        <input
+          type="date"
+          class="date-input"
+          [attr.aria-label]="dateFilterMode() === 'showtime' ? 'Lọc theo ngày chiếu' : 'Lọc theo ngày đặt'"
+          [ngModel]="dateFilter()"
+          (ngModelChange)="dateFilter.set($event)"
+        />
+      </div>
 
       @if (activeStatus() !== 'all' || searchQuery() || dateFilter()) {
         <button type="button" class="clear-filter-btn" (click)="clearFilters()">
@@ -184,7 +195,14 @@
 
               <td>
                 <div class="cell-stack">
-                  <span class="cell-strong">{{ o.tenPhim.toUpperCase() }}</span>
+                  <div class="movie-title-line">
+                    <span class="cell-strong">{{ o.tenPhim.toUpperCase() }}</span>
+                    @if (isAgeRestricted(o.gioiHanDoTuoi)) {
+                      <span class="age-badge" [ngClass]="ageBadgeClass(o.gioiHanDoTuoi)">
+                        {{ o.gioiHanDoTuoi }}
+                      </span>
+                    }
+                  </div>
                   <span class="cell-sub tabular-nums">{{ formatShowtimeLine(o) }}</span>
                 </div>
               </td>
@@ -215,12 +233,23 @@
               </td>
 
               <td>
-                <span
-                  class="ticket-pill"
-                  [ngClass]="'ticket-pill--' + ticketStatusClass(o.trangThaiVeTongHop)"
-                >
-                  {{ ticketStatusLabel(o.trangThaiVeTongHop) }}
-                </span>
+                <div class="cell-stack cell-stack--start">
+                  <span
+                    class="ticket-pill"
+                    [ngClass]="'ticket-pill--' + ticketStatusClass(o.trangThaiVeTongHop)"
+                  >
+                    {{ orderTicketStatusLabel(o) }}
+                  </span>
+                  @if (o.trangThaiSoatVe === 'WARN_TOO_EARLY') {
+                    <span class="checkin-hint checkin-hint--warn">Chưa tới giờ mở cửa</span>
+                  } @else if (o.trangThaiSoatVe === 'WARN_LATE') {
+                    <span class="checkin-hint checkin-hint--warn">Phim đang chiếu</span>
+                  } @else if (o.trangThaiSoatVe === 'BLOCKED_WRONG_DATE') {
+                    <span class="checkin-hint checkin-hint--blocked">Khác ngày chiếu</span>
+                  } @else if (o.trangThaiSoatVe === 'BLOCKED_CANCELLED_SHOWTIME') {
+                    <span class="checkin-hint checkin-hint--blocked">Suất đã hủy</span>
+                  }
+                </div>
               </td>
 
               <td class="col-right">
@@ -237,10 +266,12 @@
                     <button
                       type="button"
                       class="btn-row-primary"
+                      [class.btn-row-warning]="isCheckInWarning(o)"
+                      [title]="o.canhBaoSoatVe || 'Mở xác nhận soát vé'"
                       [disabled]="busyOrderId() === o.donHangId"
-                      (click)="checkInOrder(o)"
+                      (click)="openCheckInFlowFromRow(o)"
                     >
-                      {{ busyOrderId() === o.donHangId ? 'Đang xử lý...' : 'Soát vé' }}
+                      {{ isCheckInWarning(o) ? 'Soát vé ⚠' : 'Soát vé' }}
                     </button>
                   }
                 </div>
@@ -276,6 +307,11 @@
             >
               {{ payStatusLabel(order.trangThaiDon) }}
             </span>
+            @if (isAgeRestricted(order.gioiHanDoTuoi)) {
+              <span class="age-badge" [ngClass]="ageBadgeClass(order.gioiHanDoTuoi)">
+                {{ order.gioiHanDoTuoi }}
+              </span>
+            }
           </div>
           <p class="modal-tx-sub tabular-nums">
             {{ order.phuongThucThanhToan }} • Mã GD: {{ order.maGiaoDich }}
@@ -294,6 +330,41 @@
 
       <!-- Scrollable Body -->
       <div class="modal-body">
+        <!-- Time / Showtime Check-in Alert Banner -->
+        @if (order.canhBaoSoatVe) {
+          <div
+            class="policy-banner"
+            [class.policy-banner--blocked]="isCheckInBlocked(order)"
+            [class.policy-banner--warn]="isCheckInWarning(order)"
+            role="alert"
+          >
+            <span class="material-symbols-outlined">
+              {{ isCheckInBlocked(order) ? 'block' : 'schedule' }}
+            </span>
+            <div class="policy-banner-body">
+              <strong>
+                {{
+                  isCheckInBlocked(order)
+                    ? 'Không thể soát vé tại thời điểm này'
+                    : 'Cảnh báo thời gian soát vé'
+                }}
+              </strong>
+              <span>{{ order.canhBaoSoatVe }}</span>
+            </div>
+          </div>
+        }
+
+        <!-- Age Restriction Counter Reminder -->
+        @if (isAgeRestricted(order.gioiHanDoTuoi) && canCheckIn(order)) {
+          <div class="policy-banner policy-banner--age">
+            <span class="material-symbols-outlined">badge</span>
+            <div class="policy-banner-body">
+              <strong>Kiểm tra độ tuổi ({{ order.gioiHanDoTuoi }})</strong>
+              <span>{{ ageCheckHint(order.gioiHanDoTuoi) }}</span>
+            </div>
+          </div>
+        }
+
         <!-- Customer & Movie Summary -->
         <div class="detail-grid">
           <div class="info-box">
@@ -339,13 +410,13 @@
                     >
                       {{ ticketStatusLabel(ve.trangThai) }}
                     </span>
-                    @if (ve.veId > 0 && ve.trangThai === 'Con hieu luc' && isPaid(order.trangThaiDon)) {
+                    @if (ve.veId > 0 && ve.trangThai === 'Con hieu luc' && canCheckIn(order)) {
                       <button
                         type="button"
                         class="btn-ticket-mini"
                         title="Soát riêng vé này"
                         [disabled]="busyOrderId() === order.donHangId"
-                        (click)="checkInOrder(order, ve.veId)"
+                        (click)="requestCheckIn(order, ve)"
                       >
                         Soát
                       </button>
@@ -368,13 +439,81 @@
           <span class="combo-box-price tabular-nums">{{ formatCurrency(order.tongTienSanPham) }}đ</span>
         </div>
 
+        <!-- Inline Check-In Confirmation Banner -->
+        @if (pendingCheckIn(); as target) {
+          <div
+            class="checkin-confirm-banner"
+            [class.checkin-confirm-banner--warn]="isCheckInWarning(order)"
+            role="alert"
+          >
+            <div class="checkin-confirm-head">
+              <span class="material-symbols-outlined">
+                {{ isCheckInWarning(order) ? 'warning' : 'qr_code_scanner' }}
+              </span>
+              <div class="checkin-confirm-copy">
+                <strong>
+                  {{
+                    isCheckInWarning(order)
+                      ? 'Xác nhận soát vé đặc cách (Ngoài khung giờ chuẩn)'
+                      : 'Xác nhận soát vé / Check-in tại quầy'
+                  }}
+                </strong>
+                <span>
+                  Bạn chuẩn bị soát <strong>{{ target.label }}</strong> của đơn
+                  <strong>#{{ order.maDonHang }}</strong>. Sau khi soát, vé sẽ chuyển sang
+                  <em>Đã sử dụng</em> và không thể hoàn tác hay hủy đơn.
+                </span>
+              </div>
+            </div>
+
+            @if (isAgeRestricted(order.gioiHanDoTuoi)) {
+              <label class="age-confirm-checkbox">
+                <input
+                  type="checkbox"
+                  [checked]="ageVerified()"
+                  (change)="ageVerified.set($any($event.target).checked)"
+                />
+                <span>
+                  Tôi đã kiểm tra CCCD / giấy tờ tùy thân của khách đáp ứng quy định
+                  <strong>{{ order.gioiHanDoTuoi }}</strong>.
+                </span>
+              </label>
+            }
+
+            <div class="cancel-confirm-actions">
+              <button
+                type="button"
+                class="btn-row-outline"
+                [disabled]="busyOrderId() === order.donHangId"
+                (click)="cancelPendingCheckIn()"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                [class]="isCheckInWarning(order) ? 'warning-btn' : 'primary-btn'"
+                [disabled]="!canSubmitPendingCheckIn(order)"
+                (click)="confirmCheckInOrder(order)"
+              >
+                @if (busyOrderId() === order.donHangId) {
+                  Đang soát vé...
+                } @else if (isCheckInWarning(order)) {
+                  Xác nhận vẫn soát vé (Đặc cách)
+                } @else {
+                  Xác nhận soát vé
+                }
+              </button>
+            </div>
+          </div>
+        }
+
         <!-- Inline Cancel Confirmation -->
         @if (showCancelConfirm()) {
           <div class="cancel-confirm-banner" role="alert">
             <div class="cancel-confirm-text">
               <span class="material-symbols-outlined">warning</span>
               <span>
-                Xác nhận hủy đơn <strong>#{{ order.maDonHang }}</strong>? Ghế sẽ được mở trống lại ngay lập tức trên sơ đồ phòng chiếu.
+                Xác nhận hủy đơn <strong>#{{ order.maDonHang }}</strong>? Ghế sẽ được mở trống lại ngay lập tức trên sơ đồ phòng chiếu và hoàn tồn kho bắp nước (nếu có).
               </span>
             </div>
             <div class="cancel-confirm-actions">
@@ -401,36 +540,45 @@
 
       <!-- Action Footer -->
       <footer class="modal-footer">
-        @if (canCancelOrder(order) && !showCancelConfirm()) {
-          <button
-            type="button"
-            class="outline-danger-btn"
-            [disabled]="busyOrderId() === order.donHangId"
-            (click)="requestCancelOrder()"
-          >
-            Hủy vé
-          </button>
+        @if (isPaid(order.trangThaiDon) && !canCancelOrder(order) && order.lyDoKhongTheHuy) {
+          <span class="footer-block-note">
+            <span class="material-symbols-outlined">info</span>
+            <span>{{ order.lyDoKhongTheHuy }}</span>
+          </span>
         }
 
-        @if (canCheckIn(order)) {
-          <button
-            type="button"
-            class="primary-btn"
-            [disabled]="busyOrderId() === order.donHangId"
-            (click)="checkInOrder(order)"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
-            <span>
-              {{
-                busyOrderId() === order.donHangId
-                  ? 'Đang soát vé...'
-                  : 'Soát vé / Check-in tại quầy'
-              }}
-            </span>
-          </button>
-        } @else {
-          <button type="button" class="secondary-btn" (click)="closeDetailModal()">Đóng</button>
-        }
+        <div class="modal-footer-actions">
+          @if (canCancelOrder(order) && !showCancelConfirm()) {
+            <button
+              type="button"
+              class="outline-danger-btn"
+              [disabled]="busyOrderId() === order.donHangId"
+              (click)="requestCancelOrder()"
+            >
+              Hủy vé
+            </button>
+          }
+
+          @if (canCheckIn(order) && !pendingCheckIn()) {
+            <button
+              type="button"
+              [class]="isCheckInWarning(order) ? 'warning-btn' : 'primary-btn'"
+              [disabled]="busyOrderId() === order.donHangId"
+              (click)="requestCheckIn(order)"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+              <span>
+                {{
+                  isCheckInWarning(order)
+                    ? 'Soát vé đặc cách (Cảnh báo giờ)'
+                    : 'Soát vé / Check-in tại quầy'
+                }}
+              </span>
+            </button>
+          } @else if (!pendingCheckIn()) {
+            <button type="button" class="secondary-btn" (click)="closeDetailModal()">Đóng</button>
+          }
+        </div>
       </footer>
     </div>
   </div>

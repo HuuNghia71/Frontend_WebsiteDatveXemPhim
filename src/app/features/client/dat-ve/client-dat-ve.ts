@@ -203,6 +203,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
 
     const countByDate = new Map<string, number>();
     for (const s of sessions) {
+      if (this.isPastSession(s)) continue;
       const d = s.thoiGianBatDau.slice(0, 10);
       countByDate.set(d, (countByDate.get(d) ?? 0) + 1);
     }
@@ -239,12 +240,12 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     });
   });
 
-  // Nearest date that has open showtimes (for quick jump when selected date is empty)
+  // Nearest date that has upcoming open showtimes (for quick jump when selected date is empty)
   readonly nearestAvailableDate = computed<string | null>(() => {
     const roomId = this.selectedRoomId();
     const todayIso = this.toLocalIsoDate(new Date());
     const candidates = this.openShowtimes()
-      .filter((s) => roomId === 'all' || s.phongChieuId === roomId)
+      .filter((s) => (roomId === 'all' || s.phongChieuId === roomId) && !this.isPastSession(s))
       .map((s) => s.thoiGianBatDau.slice(0, 10));
 
     if (candidates.length === 0) return null;
@@ -254,9 +255,9 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
 
   readonly selectedSession = computed<SuatChieuDetail | null>(() => {
     const id = this.selectedShowtimeId();
-    const list = this.filteredSessions();
-    if (list.length === 0) return null;
-    return list.find((s) => s.suatChieuId === id) ?? list[0];
+    const bookableList = this.filteredSessions().filter((s) => this.isSessionBookable(s));
+    if (bookableList.length === 0) return null;
+    return bookableList.find((s) => s.suatChieuId === id) ?? bookableList[0];
   });
 
   // Pricing reference card (real prices from selected session or movie's first session)
@@ -467,10 +468,10 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     const tabs = this.roomTabs();
     this.selectedRoomId.set(tabs[0]?.id ?? 'all');
 
-    // 1. Honor explicit ?suatChieuId=... from MovieDetailModal
+    // 1. Honor explicit ?suatChieuId=... from MovieDetailModal (chỉ tự chọn nếu chưa qua giờ)
     if (preselectShowtimeId) {
       const target = open.find((s) => s.suatChieuId === preselectShowtimeId);
-      if (target) {
+      if (target && !this.isPastSession(target)) {
         const targetDate = target.thoiGianBatDau.slice(0, 10);
         this.jumpWeekToDate(targetDate);
         this.selectedDate.set(targetDate);
@@ -479,18 +480,17 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
       }
     }
 
-    // 2. Otherwise pick today if it has showtimes, else nearest available date
+    // 2. Otherwise pick today if it has upcoming bookable showtimes, else nearest upcoming date
     const todayIso = this.toLocalIsoDate(new Date());
-    const hasToday = open.some((s) => s.thoiGianBatDau.slice(0, 10) === todayIso);
+    const upcomingOpen = open.filter((s) => !this.isPastSession(s));
+    const firstBookableToday = upcomingOpen.find((s) => s.thoiGianBatDau.slice(0, 10) === todayIso);
 
-    if (hasToday) {
+    if (firstBookableToday) {
       this.dayOffset.set(0);
       this.selectedDate.set(todayIso);
-      const firstToday = open.find((s) => s.thoiGianBatDau.slice(0, 10) === todayIso);
-      this.selectedShowtimeId.set(firstToday?.suatChieuId ?? null);
-    } else if (open.length > 0) {
-      const upcoming =
-        open.find((s) => s.thoiGianBatDau.slice(0, 10) >= todayIso) ?? open[0];
+      this.selectedShowtimeId.set(firstBookableToday.suatChieuId);
+    } else if (upcomingOpen.length > 0) {
+      const upcoming = upcomingOpen[0];
       const upcomingDate = upcoming.thoiGianBatDau.slice(0, 10);
       this.jumpWeekToDate(upcomingDate);
       this.selectedDate.set(upcomingDate);
@@ -531,8 +531,8 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     this.expAnimKey.update((k) => k + 1);
     this.sessionAnimKey.update((k) => k + 1);
 
-    const list = this.filteredSessions();
-    this.selectedShowtimeId.set(list[0]?.suatChieuId ?? null);
+    const firstBookable = this.filteredSessions().find((s) => this.isSessionBookable(s));
+    this.selectedShowtimeId.set(firstBookable?.suatChieuId ?? null);
     this.summaryPulseKey.update((k) => k + 1);
   }
 
@@ -541,8 +541,8 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     this.selectedDate.set(isoDate);
     this.sessionAnimKey.update((k) => k + 1);
 
-    const list = this.filteredSessions();
-    this.selectedShowtimeId.set(list[0]?.suatChieuId ?? null);
+    const firstBookable = this.filteredSessions().find((s) => this.isSessionBookable(s));
+    this.selectedShowtimeId.set(firstBookable?.suatChieuId ?? null);
     this.summaryPulseKey.update((k) => k + 1);
   }
 
@@ -562,13 +562,13 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     this.jumpWeekToDate(nearest);
     this.selectedDate.set(nearest);
     this.sessionAnimKey.update((k) => k + 1);
-    const list = this.filteredSessions();
-    this.selectedShowtimeId.set(list[0]?.suatChieuId ?? null);
+    const firstBookable = this.filteredSessions().find((s) => this.isSessionBookable(s));
+    this.selectedShowtimeId.set(firstBookable?.suatChieuId ?? null);
     this.summaryPulseKey.update((k) => k + 1);
   }
 
   selectSession(session: SuatChieuDetail): void {
-    if (this.getRemainingSeats(session) <= 0) return;
+    if (!this.isSessionBookable(session)) return;
     this.selectedShowtimeId.set(session.suatChieuId);
     this.summaryPulseKey.update((k) => k + 1);
   }
@@ -578,8 +578,8 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
   openSeatSelection(): void {
     const session = this.selectedSession();
     const activeMovie = this.movie();
-    if (!session || !activeMovie) {
-      this.showToast('Vui lòng chọn ngày và suất chiếu đang mở bán trước khi chọn ghế.');
+    if (!session || !activeMovie || !this.isSessionBookable(session)) {
+      this.showToast('Vui lòng chọn ngày và suất chiếu chưa quá giờ trước khi chọn ghế.');
       return;
     }
 
@@ -676,6 +676,16 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
     const c = this.featuredCombo();
     if (!c || !c.giaGoc || c.giaGoc <= c.giaCombo) return 0;
     return Math.round(((c.giaGoc - c.giaCombo) / c.giaGoc) * 100);
+  }
+
+  isPastSession(session: SuatChieuDetail): boolean {
+    if (!session.thoiGianBatDau) return false;
+    const start = new Date(session.thoiGianBatDau);
+    return !Number.isNaN(start.getTime()) && start.getTime() <= Date.now();
+  }
+
+  isSessionBookable(session: SuatChieuDetail): boolean {
+    return !this.isPastSession(session) && this.getRemainingSeats(session) > 0;
   }
 
   getRemainingSeats(session: SuatChieuDetail): number {

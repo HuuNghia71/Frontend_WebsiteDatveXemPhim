@@ -624,14 +624,26 @@ export class AdminPhim implements OnInit {
     }
   }
 
-  protected getShowtimeStatusLabel(status: string, sold: number, total: number): string {
+  protected isShowtimeEnded(thoiGianKetThuc: string): boolean {
+    if (!thoiGianKetThuc) return false;
+    const d = new Date(thoiGianKetThuc);
+    return !Number.isNaN(d.getTime()) && d.getTime() < Date.now();
+  }
+
+  protected getShowtimeStatusLabel(
+    status: string,
+    sold: number,
+    total: number,
+    thoiGianKetThuc?: string
+  ): string {
+    if (status === 'Da huy') return 'Đã hủy';
+    if (status === 'Hoan tat') return 'Hoàn tất';
+    if (thoiGianKetThuc && this.isShowtimeEnded(thoiGianKetThuc)) return 'Đã qua giờ';
     if (status === 'Dang mo ban') {
       if (total > 0 && sold / total >= 0.85) return 'Sắp đầy';
       return 'Đang mở bán';
     }
     if (status === 'Da dong') return 'Đã đóng';
-    if (status === 'Da huy') return 'Đã hủy';
-    if (status === 'Hoan tat') return 'Hoàn tất';
     return status;
   }
 

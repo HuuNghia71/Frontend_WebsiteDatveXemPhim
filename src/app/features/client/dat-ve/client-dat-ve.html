@@ -225,15 +225,18 @@
                   <div class="session-grid">
                     @for (s of filteredSessions(); track s.suatChieuId; let i = $index) {
                       @let remaining = getRemainingSeats(s);
+                      @let isPast = isPastSession(s);
                       @let isSoldOut = remaining <= 0;
-                      @let isLow = isLowSeats(s);
+                      @let isLow = !isPast && isLowSeats(s);
                       <button
                         type="button"
                         class="session-card"
                         [style.--i]="i"
-                        [class.session-card--active]="selectedSession()?.suatChieuId === s.suatChieuId"
+                        [class.session-card--active]="!isPast && selectedSession()?.suatChieuId === s.suatChieuId"
                         [class.session-card--low]="isLow"
-                        [disabled]="isSoldOut"
+                        [class.session-card--past]="isPast"
+                        [disabled]="isSoldOut || isPast"
+                        [attr.title]="isPast ? 'Suất chiếu đã qua giờ bắt đầu' : null"
                         (click)="selectSession(s)"
                       >
                         <div class="session-card-top">
@@ -242,7 +245,9 @@
                         </div>
                         <div class="session-card-bottom tabular-nums">
                           <span class="session-note" [class.session-note--warn]="isLow">
-                            @if (isSoldOut) {
+                            @if (isPast) {
+                              Đã qua giờ
+                            } @else if (isSoldOut) {
                               Hết ghế
                             } @else if (isLow) {
                               Sắp hết • {{ remaining }} ghế

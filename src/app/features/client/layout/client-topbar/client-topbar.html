@@ -53,9 +53,19 @@
       </button>
 
       @if (isClientLoggedIn) {
-        <div class="client-user-pill">
-          <span class="material-symbols-outlined icon-filled client-user-icon" aria-hidden="true">account_circle</span>
-          <span class="client-user-name">{{ clientDisplayName() }}</span>
+        <div
+          class="client-user-pill"
+          [class.client-user-pill--active]="activeKey === 'tai-khoan'"
+        >
+          <a
+            routerLink="/tai-khoan"
+            class="client-user-link"
+            title="Mở Tài khoản &amp; Vé của tôi"
+            (click)="closeMobileMenu()"
+          >
+            <span class="material-symbols-outlined icon-filled client-user-icon" aria-hidden="true">account_circle</span>
+            <span class="client-user-name">{{ clientDisplayName() }}</span>
+          </a>
           <button
             type="button"
             class="client-logout-btn"

@@ -39,8 +39,11 @@ export interface AdminDonDatVeItem {
   suatChieuId: number;
   tenPhim: string;
   poster?: string | null;
+  gioiHanDoTuoi: string;
   tenPhong: string;
   thoiGianBatDau?: string | null;
+  thoiGianKetThuc?: string | null;
+  trangThaiSuatChieu: string;
   tongTienVe: number;
   tongTienSanPham: number;
   tienGiam: number;
@@ -50,8 +53,21 @@ export interface AdminDonDatVeItem {
   trangThaiThanhToan: string;
   ngayThanhToan?: string | null;
   trangThaiVeTongHop: string;
+  tongSoVe: number;
   soVeConHieuLuc: number;
   soVeDaSuDung: number;
+  trangThaiSoatVe:
+    | 'READY'
+    | 'WARN_TOO_EARLY'
+    | 'WARN_LATE'
+    | 'BLOCKED_WRONG_DATE'
+    | 'BLOCKED_EXPIRED'
+    | 'BLOCKED_CANCELLED_SHOWTIME'
+    | 'NOT_APPLICABLE'
+    | string;
+  canhBaoSoatVe?: string | null;
+  coTheHuyDon: boolean;
+  lyDoKhongTheHuy?: string | null;
   ves: AdminDonDatVeTicket[];
   concessions: AdminDonDatVeConcession[];
 }

@@ -125,6 +125,18 @@ export class AuthService {
     this.clearClientSession();
   }
 
+  updateStoredClientProfile(partial: { hoTen?: string; soDienThoai?: string | null }): void {
+    const current = this.currentClient();
+    if (!current) return;
+    const updated: ClientUserProfile = {
+      ...current,
+      hoTen: partial.hoTen !== undefined ? partial.hoTen : current.hoTen,
+      soDienThoai: partial.soDienThoai !== undefined ? partial.soDienThoai : current.soDienThoai,
+    };
+    localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(updated));
+    this.currentClient.set(updated);
+  }
+
   // ==================== STORAGE HELPERS ====================
 
   private persistAdminSession(res: AdminLoginResponse): void {

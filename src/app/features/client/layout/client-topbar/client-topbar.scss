@@ -298,6 +298,26 @@
   background-color: var(--surface-container-low);
   border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--outline-variant));
   color: var(--on-surface);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+
+  &:hover,
+  &--active {
+    border-color: var(--primary);
+    background-color: var(--surface-container);
+  }
+}
+
+.client-user-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover .client-user-name {
+    color: var(--primary);
+  }
 }
 
 .client-user-icon {

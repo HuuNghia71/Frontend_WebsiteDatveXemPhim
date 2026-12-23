@@ -818,6 +818,15 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+
+  &--past {
+    background-color: color-mix(in srgb, var(--surface-container-high) 80%, #000000 10%);
+    opacity: 0.56;
+
+    .slot-time {
+      color: var(--on-surface-variant);
+    }
+  }
 }
 
 .slot-time-row,

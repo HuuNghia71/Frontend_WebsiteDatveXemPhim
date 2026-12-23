@@ -58,6 +58,12 @@ export class MovieDetailModal {
     return movie.diemTrungBinh > 0 ? movie.diemTrungBinh.toFixed(1) : 'Mới';
   }
 
+  isPastSlot(thoiGianBatDau: string): boolean {
+    if (!thoiGianBatDau) return false;
+    const d = new Date(thoiGianBatDau);
+    return !Number.isNaN(d.getTime()) && d.getTime() <= Date.now();
+  }
+
   formatTimeHHMM(dateTimeStr: string): string {
     if (!dateTimeStr) return '';
     const part = dateTimeStr.includes('T') ? dateTimeStr.split('T')[1] : dateTimeStr;

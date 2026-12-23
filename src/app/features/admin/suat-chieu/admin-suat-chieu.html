@@ -150,9 +150,13 @@
         <div class="schedule-list">
           @for (item of suatChieus(); track item.suatChieuId) {
             @let badge = getStatusBadge(item);
+            @let isPast = isShowtimeEnded(item);
+            @let isRunning = isShowtimeRunning(item);
             <article
               class="showtime-card"
               [class.showtime-card--editing]="editingId() === item.suatChieuId"
+              [class.showtime-card--past]="isPast"
+              [class.showtime-card--live]="isRunning"
             >
               <div class="showtime-poster">
                 @if (item.poster) {
@@ -216,6 +220,8 @@
                     type="button"
                     class="action-btn"
                     [class.action-btn--active]="editingId() === item.suatChieuId"
+                    [disabled]="isPast"
+                    [title]="isPast ? 'Suất chiếu đã qua giờ kết thúc, không thể chỉnh sửa' : 'Chỉnh sửa suất chiếu'"
                     (click)="startEdit(item)"
                   >
                     <span class="material-symbols-outlined">edit</span>
@@ -224,6 +230,8 @@
                   <button
                     type="button"
                     class="action-btn action-btn--danger"
+                    [disabled]="isRunning"
+                    [title]="isRunning ? 'Suất chiếu đang diễn ra, không thể xóa' : 'Xóa suất chiếu'"
                     (click)="openDeleteModal(item)"
                   >
                     <span class="material-symbols-outlined">delete</span>

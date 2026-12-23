@@ -856,10 +856,307 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--outline-variant);
+}
+
+.modal-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.footer-block-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+
+  .material-symbols-outlined {
+    font-size: 16px;
+    color: var(--color-warning);
+    flex-shrink: 0;
+  }
+}
+
+/* ================= Date Filter Group ================= */
+.date-filter-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  background-color: var(--surface-container-lowest);
+  overflow: hidden;
+
+  .date-mode-select {
+    padding: 7px 8px 7px 10px;
+    border: none;
+    border-right: 1px solid var(--outline-variant);
+    background: var(--surface-container-low);
+    color: var(--on-surface);
+    font-size: 12.5px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .date-input {
+    border: none;
+    border-radius: 0;
+  }
+}
+
+:host-context(:root.dark) .date-filter-group {
+  background-color: var(--surface-container);
+
+  .date-mode-select {
+    background-color: var(--surface-container-high);
+  }
+}
+
+/* ================= Age Rating & Check-in Constraint UI ================= */
+.movie-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.age-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 16px;
+
+  &--18 {
+    background-color: rgba(220, 38, 38, 0.16);
+    border: 1px solid rgba(220, 38, 38, 0.55);
+    color: #ef4444;
+  }
+
+  &--16 {
+    background-color: rgba(234, 88, 12, 0.16);
+    border: 1px solid rgba(234, 88, 12, 0.55);
+    color: #f97316;
+  }
+
+  &--13 {
+    background-color: rgba(217, 119, 6, 0.16);
+    border: 1px solid rgba(217, 119, 6, 0.55);
+    color: var(--color-warning);
+  }
+
+  &--safe {
+    background-color: rgba(13, 148, 136, 0.14);
+    color: var(--secondary);
+  }
+}
+
+.ticket-pill {
+  &--partial {
+    background-color: rgba(217, 119, 6, 0.14);
+    border: 1px solid rgba(217, 119, 6, 0.5);
+    color: var(--color-warning);
+  }
+
+  &--expired {
+    background-color: color-mix(in srgb, var(--on-surface-variant) 12%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--error) 45%, var(--outline-variant));
+    color: var(--on-surface-variant);
+  }
+}
+
+.checkin-hint {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+
+  &--warn {
+    color: var(--color-warning);
+  }
+
+  &--blocked {
+    color: var(--error);
+  }
+}
+
+.btn-row-warning {
+  background-color: #d97706;
+  color: #ffffff;
+}
+
+.warning-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background-color: #d97706;
+  color: #ffffff;
+  transition: opacity 150ms ease-out;
+
+  .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.policy-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 18px;
+
+  .material-symbols-outlined {
+    font-size: 20px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  &--warn {
+    background-color: rgba(217, 119, 6, 0.12);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    color: var(--on-surface);
+
+    .material-symbols-outlined {
+      color: var(--color-warning);
+    }
+  }
+
+  &--blocked {
+    background-color: color-mix(in srgb, var(--error) 11%, transparent);
+    border: 1px solid color-mix(in srgb, var(--error) 48%, transparent);
+    color: var(--on-surface);
+
+    .material-symbols-outlined {
+      color: var(--error);
+    }
+  }
+
+  &--age {
+    background-color: rgba(234, 88, 12, 0.1);
+    border: 1px solid rgba(234, 88, 12, 0.4);
+    color: var(--on-surface);
+
+    .material-symbols-outlined {
+      color: #f97316;
+    }
+  }
+}
+
+.policy-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-weight: 600;
+    color: var(--on-surface);
+  }
+
+  span {
+    color: var(--on-surface-variant);
+  }
+}
+
+.checkin-confirm-banner {
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &--warn {
+    background-color: rgba(217, 119, 6, 0.12);
+    border-color: rgba(217, 119, 6, 0.5);
+
+    .checkin-confirm-head .material-symbols-outlined {
+      color: var(--color-warning);
+    }
+  }
+}
+
+.checkin-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  .material-symbols-outlined {
+    font-size: 20px;
+    color: var(--primary);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+}
+
+.checkin-confirm-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface);
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--on-surface-variant);
+  }
+}
+
+.age-confirm-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--surface-container-lowest) 75%, transparent);
+  border: 1px solid rgba(234, 88, 12, 0.45);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--on-surface);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    margin-top: 2px;
+    width: 15px;
+    height: 15px;
+    accent-color: #ea580c;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
 }
 
 /* ================= Toast ================= */
