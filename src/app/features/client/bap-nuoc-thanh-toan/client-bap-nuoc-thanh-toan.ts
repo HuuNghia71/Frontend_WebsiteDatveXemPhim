@@ -26,7 +26,7 @@ import {
   PaymentGatewayPanel,
 } from '../thanh-toan/payment-gateway-panel/payment-gateway-panel';
 
-type SnackCategoryFilter = 'all' | 'Combo' | 'Bap' | 'Nuoc' | 'Do an';
+type SnackCategoryFilter = 'all' | 'Combo' | 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai';
 type PaymentMethodCode = 'momo' | 'zalopay' | 'atm' | 'card';
 
 interface PaymentMethodOption {
@@ -81,7 +81,7 @@ interface CheckoutConcessionItem {
   id: number;
   name: string;
   desc: string;
-  category: 'Combo' | 'Bap' | 'Nuoc' | 'Do an';
+  category: 'Combo' | 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai';
   categoryLabel: string;
   price: number;
   originalPrice: number | null;
@@ -341,11 +341,12 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
     const tabs: { code: SnackCategoryFilter; label: string; count: number }[] = [
       { code: 'all', label: 'Tất cả', count: all.length },
     ];
-    const defs: { code: 'Combo' | 'Bap' | 'Nuoc' | 'Do an'; label: string }[] = [
+    const defs: { code: 'Combo' | 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai'; label: string }[] = [
       { code: 'Combo', label: 'Combo ưu đãi' },
       { code: 'Bap', label: 'Bắp rang' },
       { code: 'Nuoc', label: 'Nước uống' },
       { code: 'Do an', label: 'Đồ ăn nhẹ' },
+      { code: 'Qua uu dai', label: 'Quà ưu đãi' },
     ];
     for (const d of defs) {
       const cnt = all.filter((x) => x.category === d.code).length;
@@ -988,30 +989,34 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
     }
   }
 
-  private normalizeProductCategory(raw: string): 'Bap' | 'Nuoc' | 'Do an' {
+  private normalizeProductCategory(raw: string): 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai' {
     const lower = (raw || '').toLowerCase();
     if (lower.includes('bap') || lower.includes('bắp')) return 'Bap';
     if (lower.includes('nuoc') || lower.includes('nước')) return 'Nuoc';
+    if (lower.includes('qua') || lower.includes('quà')) return 'Qua uu dai';
     return 'Do an';
   }
 
-  private labelForCategory(cat: 'Combo' | 'Bap' | 'Nuoc' | 'Do an'): string {
+  private labelForCategory(cat: 'Combo' | 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai'): string {
     if (cat === 'Combo') return 'Combo ưu đãi';
     if (cat === 'Bap') return 'Bắp rang';
     if (cat === 'Nuoc') return 'Nước uống';
+    if (cat === 'Qua uu dai') return 'Quà ưu đãi';
     return 'Đồ ăn nhẹ';
   }
 
-  private defaultDescForCategory(cat: 'Bap' | 'Nuoc' | 'Do an'): string {
+  private defaultDescForCategory(cat: 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai'): string {
     if (cat === 'Bap') return 'Bắp rang nóng giòn thơm lừng, chuẩn bị tươi mới tại quầy.';
     if (cat === 'Nuoc') return 'Thức uống mát lạnh sảng khoái kèm đá viên.';
+    if (cat === 'Qua uu dai') return 'Quà tặng & phụ kiện phiên bản giới hạn kèm phim tại rạp.';
     return 'Món ăn nhẹ hấp dẫn, phục vụ nóng hổi trước giờ chiếu.';
   }
 
-  getCategoryIcon(cat: 'Combo' | 'Bap' | 'Nuoc' | 'Do an'): string {
+  getCategoryIcon(cat: 'Combo' | 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai'): string {
     if (cat === 'Combo') return 'fastfood';
     if (cat === 'Bap') return 'bakery_dining';
     if (cat === 'Nuoc') return 'local_drink';
+    if (cat === 'Qua uu dai') return 'redeem';
     return 'lunch_dining';
   }
 

@@ -1,0 +1,449 @@
+<div class="news-shell">
+  <app-client-topbar activeKey="tin-tuc" />
+
+  <!-- ==================== HERO PREMIERE SPOTLIGHT ==================== -->
+  <section class="premiere-hero">
+    @if (spotlightMovie(); as feat) {
+      <img
+        [src]="getBackdropUrl(feat)"
+        [alt]="feat.tenPhim"
+        class="hero-backdrop"
+      />
+      <div class="hero-grad-x" aria-hidden="true"></div>
+      <div class="hero-grad-y" aria-hidden="true"></div>
+
+      <div class="hero-inner">
+        <div class="hero-top-bar">
+          <span class="hero-eyebrow">AURA CINEMA • BẢN TIN ĐIỆN ẢNH &amp; PHIM SẮP CHIẾU</span>
+          <div class="hero-jump-pills">
+            <button type="button" class="jump-pill" (click)="scrollToBlock('sec-upcoming')">
+              <span class="material-symbols-outlined">movie</span>
+              <span>Phim sắp chiếu ({{ upcomingMovies().length }})</span>
+            </button>
+            <button type="button" class="jump-pill" (click)="scrollToBlock('sec-merch')">
+              <span class="material-symbols-outlined">auto_awesome</span>
+              <span>Sản phẩm đi kèm ({{ otherProducts().length }})</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-spotlight-content">
+          <div class="hero-badges">
+            <span class="badge-countdown tabular-nums">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>{{ getPremiereCountdown(feat.ngayKhoiChieu) }}</span>
+            </span>
+            <span class="badge-date tabular-nums">Khởi chiếu: {{ formatDateVN(feat.ngayKhoiChieu) }}</span>
+            <span class="badge-age">{{ formatAge(feat.gioiHanDoTuoi) }}</span>
+            <span class="badge-meta tabular-nums">{{ feat.thoiLuong }} phút</span>
+          </div>
+
+          <h1 class="hero-title">{{ feat.tenPhim }}</h1>
+          <p class="hero-genres">{{ formatGenres(feat) }}</p>
+          <p class="hero-synopsis">
+            {{ feat.moTa || 'Siêu phẩm điện ảnh sắp cập bến hệ thống rạp Aura Cinema với trải nghiệm hình ảnh và âm thanh chuẩn rạp cao cấp.' }}
+          </p>
+
+          @if (feat.daoDien || feat.dienVien) {
+            <div class="hero-credits">
+              @if (feat.daoDien) {
+                <span><strong>Đạo diễn:</strong> {{ feat.daoDien }}</span>
+              }
+              @if (feat.dienVien) {
+                <span><strong>Diễn viên:</strong> {{ feat.dienVien }}</span>
+              }
+            </div>
+          }
+
+          <div class="hero-cta-row">
+            <button type="button" class="btn-primary" (click)="openTrailer(feat)">
+              <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+              <span>Xem Trailer</span>
+            </button>
+            <button type="button" class="btn-secondary" (click)="openMovieDetail(feat)">
+              <span class="material-symbols-outlined" aria-hidden="true">info</span>
+              <span>Thông tin chi tiết</span>
+            </button>
+            <button
+              type="button"
+              class="btn-remind"
+              [class.btn-remind--active]="isReminded(feat.phimId)"
+              (click)="toggleReminder(feat)"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ isReminded(feat.phimId) ? 'notifications_active' : 'notifications' }}
+              </span>
+              <span>{{ isReminded(feat.phimId) ? 'Đã nhắc lịch' : 'Nhắc lịch chiếu' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Upcoming Switcher Filmstrip -->
+        @if (upcomingMovies().length > 1) {
+          <div class="spotlight-strip" aria-label="Chọn phim sắp chiếu nổi bật">
+            @for (m of upcomingMovies().slice(0, 6); track m.phimId; let i = $index) {
+              <button
+                type="button"
+                class="strip-item"
+                [class.strip-item--active]="spotlightIndex() === i"
+                (click)="spotlightIndex.set(i)"
+              >
+                @if (m.poster) {
+                  <img [src]="m.poster" [alt]="m.tenPhim" class="strip-poster" />
+                }
+                <div class="strip-text">
+                  <span class="strip-title">{{ m.tenPhim }}</span>
+                  <span class="strip-date tabular-nums">{{ formatDateVN(m.ngayKhoiChieu) }}</span>
+                </div>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="hero-empty-banner">
+        <span class="hero-eyebrow">AURA CINEMA • BẢN TIN ĐIỆN ẢNH</span>
+        <h1 class="hero-title">Tin Tức Phim &amp; Ấn Phẩm Độc Bản<span class="title-dot">.</span></h1>
+        <p class="hero-synopsis">
+          Cập nhật lịch khởi chiếu những bộ phim bom tấn sắp ra mắt và khám phá bộ sưu tập sản phẩm đi kèm độc quyền tại Aura Cinema.
+        </p>
+        <div class="hero-jump-pills">
+          <button type="button" class="jump-pill" (click)="scrollToBlock('sec-upcoming')">
+            <span class="material-symbols-outlined">movie</span>
+            <span>Phim sắp chiếu</span>
+          </button>
+          <button type="button" class="jump-pill" (click)="scrollToBlock('sec-merch')">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            <span>Sản phẩm đi kèm ({{ otherProducts().length }})</span>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <main class="news-main">
+    <!-- ==================== SECTION 1: PHIM SẮP CHIẾU ==================== -->
+    <section id="sec-upcoming" class="content-section">
+      <header class="section-head">
+        <div>
+          <span class="section-kicker">01 / LỊCH PHÁT HÀNH SẮP TỚI</span>
+          <h2 class="section-title">Thông tin Phim Sắp Chiếu</h2>
+          <p class="section-sub">
+            Theo dõi ngày khởi chiếu chính thức, xem trước trailer và bật nhắc lịch cho các tựa phim bạn mong chờ.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="remind-filter-btn"
+          [class.remind-filter-btn--active]="onlyReminded()"
+          (click)="onlyReminded.set(!onlyReminded())"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+          <span>Phim đã nhắc lịch ({{ remindedIds().length }})</span>
+        </button>
+      </header>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="month-tabs" role="tablist" aria-label="Lọc theo tháng khởi chiếu">
+          <button
+            type="button"
+            class="month-tab"
+            [class.month-tab--active]="selectedMonth() === 'all'"
+            (click)="selectedMonth.set('all')"
+          >
+            Tất cả ({{ upcomingMovies().length }})
+          </button>
+          @for (mo of availableMonths(); track mo.key) {
+            <button
+              type="button"
+              class="month-tab"
+              [class.month-tab--active]="selectedMonth() === mo.key"
+              (click)="selectedMonth.set(mo.key)"
+            >
+              {{ mo.label }} ({{ mo.count }})
+            </button>
+          }
+        </div>
+
+        <div class="filter-right">
+          <select
+            class="filter-select"
+            [ngModel]="selectedGenreId()"
+            (ngModelChange)="selectedGenreId.set(+$event)"
+            aria-label="Lọc theo thể loại"
+          >
+            <option [ngValue]="0">Tất cả thể loại</option>
+            @for (g of genres(); track g.theLoaiId) {
+              <option [ngValue]="g.theLoaiId">{{ g.tenTheLoai }}</option>
+            }
+          </select>
+
+          <label class="search-wrap">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input
+              type="search"
+              [ngModel]="movieSearch()"
+              (ngModelChange)="movieSearch.set($event)"
+              placeholder="Tìm tên phim, đạo diễn..."
+              aria-label="Tìm kiếm phim sắp chiếu"
+            />
+          </label>
+        </div>
+      </div>
+
+      @if (isLoading()) {
+        <div class="state-card">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <p>Đang tải danh sách phim sắp chiếu...</p>
+        </div>
+      } @else if (filteredMovies().length === 0) {
+        <div class="state-card">
+          <span class="material-symbols-outlined state-icon">movie</span>
+          <h3>Chưa có phim sắp chiếu nào phù hợp</h3>
+          <p>Hãy bỏ bớt bộ lọc hoặc xem các phim đang khởi chiếu trong mục Phim.</p>
+          <a routerLink="/phim" class="btn-secondary">Xem phim đang chiếu</a>
+        </div>
+      } @else {
+        <div class="upcoming-grid">
+          @for (movie of filteredMovies(); track movie.phimId) {
+            <article class="news-movie-card">
+              <div class="movie-poster-col" (click)="openMovieDetail(movie)">
+                @if (movie.poster) {
+                  <img [src]="movie.poster" [alt]="movie.tenPhim" loading="lazy" />
+                } @else {
+                  <div class="poster-placeholder">
+                    <span class="material-symbols-outlined">movie</span>
+                  </div>
+                }
+                <span class="card-age">{{ formatAge(movie.gioiHanDoTuoi) }}</span>
+                <span class="card-countdown tabular-nums">{{ getPremiereCountdown(movie.ngayKhoiChieu) }}</span>
+              </div>
+
+              <div class="movie-info-col">
+                <div class="movie-date-row tabular-nums">
+                  <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+                  <span>Khởi chiếu: <strong>{{ formatDateVN(movie.ngayKhoiChieu) }}</strong></span>
+                  <span class="dot-sep">•</span>
+                  <span>{{ movie.thoiLuong }} phút</span>
+                </div>
+
+                <h3 class="movie-title" (click)="openMovieDetail(movie)">{{ movie.tenPhim }}</h3>
+                <p class="movie-genres">{{ formatGenres(movie) }}</p>
+
+                <p class="movie-excerpt">
+                  {{ movie.moTa || 'Thông tin chi tiết và lịch mở bán vé sớm sẽ sớm được cập nhật tại Aura Cinema.' }}
+                </p>
+
+                @if (movie.daoDien) {
+                  <p class="movie-director">
+                    <strong>Đạo diễn:</strong> {{ movie.daoDien }}
+                  </p>
+                }
+
+                <div class="movie-actions">
+                  <button type="button" class="btn-card-trailer" (click)="openTrailer(movie)">
+                    <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
+                    <span>Trailer</span>
+                  </button>
+                  <button type="button" class="btn-card-detail" (click)="openMovieDetail(movie)">
+                    Chi tiết
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-card-bell"
+                    [class.btn-card-bell--active]="isReminded(movie.phimId)"
+                    [title]="isReminded(movie.phimId) ? 'Hủy nhắc lịch' : 'Nhắc lịch chiếu'"
+                    (click)="toggleReminder(movie)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">
+                      {{ isReminded(movie.phimId) ? 'notifications_active' : 'notifications_none' }}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- ==================== SECTION 2: SẢN PHẨM ĐI KÈM (LOẠI KHÁC) ==================== -->
+    <section id="sec-merch" class="content-section">
+      <header class="section-head">
+        <div>
+          <span class="section-kicker">02 / SẢN PHẨM ĐI KÈM &amp; PHỤ KIỆN RẠP</span>
+          <h2 class="section-title">Sản phẩm đi kèm nổi bật</h2>
+          <p class="section-sub">
+            Các vật phẩm sưu tầm, phụ kiện điện ảnh &amp; sản phẩm bổ trợ (danh mục Khác) mở bán trực tiếp cùng vé xem phim.
+          </p>
+        </div>
+
+        <div class="filter-right">
+          <label class="search-wrap">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input
+              type="search"
+              [ngModel]="merchSearch()"
+              (ngModelChange)="merchSearch.set($event)"
+              placeholder="Tìm sản phẩm đi kèm..."
+              aria-label="Tìm kiếm sản phẩm đi kèm"
+            />
+          </label>
+
+          <select
+            class="filter-select"
+            [ngModel]="merchSort()"
+            (ngModelChange)="merchSort.set($event)"
+            aria-label="Sắp xếp sản phẩm đi kèm"
+          >
+            <option value="featured">Nổi bật nhất</option>
+            <option value="price-asc">Giá thấp → cao</option>
+            <option value="price-desc">Giá cao → thấp</option>
+          </select>
+        </div>
+      </header>
+
+      @if (isLoading()) {
+        <div class="state-card">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <p>Đang tải danh sách sản phẩm đi kèm...</p>
+        </div>
+      } @else if (filteredMerch().length === 0) {
+        <div class="state-card">
+          <span class="material-symbols-outlined state-icon">inventory_2</span>
+          <h3>Hiện chưa có sản phẩm đi kèm nào mở bán</h3>
+          <p>
+            Quản trị viên có thể thêm sản phẩm thuộc danh mục <strong>"Khác"</strong> trong mục <em>Đồ ăn, thức uống &amp; Quà tặng</em> để hiển thị tại đây.
+          </p>
+        </div>
+      } @else {
+        <div class="merch-grid">
+          @for (item of filteredMerch(); track item.sanPhamId) {
+            <article class="merch-card">
+              <div class="merch-thumb" (click)="selectedMerch.set(item)">
+                @if (item.hinhAnh) {
+                  <img [src]="item.hinhAnh" [alt]="item.tenSanPham" loading="lazy" />
+                } @else {
+                  <div class="poster-placeholder">
+                    <span class="material-symbols-outlined">auto_awesome</span>
+                  </div>
+                }
+                <span class="merch-tag">SẢN PHẨM ĐI KÈM</span>
+                @if (item.soLuongTon <= 10 && item.soLuongTon > 0) {
+                  <span class="stock-badge stock-badge--low tabular-nums">Còn {{ item.soLuongTon }}</span>
+                } @else if (item.soLuongTon <= 0) {
+                  <span class="stock-badge stock-badge--out">Tạm hết</span>
+                }
+              </div>
+
+              <div class="merch-body">
+                <h3 class="merch-title">{{ item.tenSanPham }}</h3>
+                <p class="merch-desc">
+                  {{ item.moTa || 'Sản phẩm đi kèm đặc biệt tại hệ thống rạp Aura Cinema.' }}
+                </p>
+
+                <div class="merch-meta tabular-nums">
+                  <strong class="merch-price">{{ formatCurrency(item.donGia) }}đ</strong>
+                  <span class="merch-stock">Còn {{ item.soLuongTon }} • {{ item.soLuongDaBan }} đã chọn</span>
+                </div>
+
+                <div class="merch-actions">
+                  <button type="button" class="btn-outline-sm" (click)="selectedMerch.set(item)">
+                    Xem chi tiết
+                  </button>
+                  <a routerLink="/phim" class="btn-primary-sm">
+                    <span>Đặt kèm vé</span>
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </main>
+
+  <!-- Reused Cinematic Movie Detail Modal -->
+  @if (detailMovie(); as dm) {
+    <app-movie-detail-modal
+      [movie]="dm"
+      [isClosing]="isDetailClosing()"
+      (closeModal)="closeMovieDetail()"
+      (watchTrailer)="openTrailer($event)"
+      (bookNow)="onBookMovie($event)"
+    />
+  }
+
+  <!-- Reused Cinematic Trailer Modal -->
+  @if (trailerMovie(); as tm) {
+    <app-movie-trailer-modal
+      [movie]="tm"
+      [embedUrl]="trailerEmbedUrl()"
+      [isClosing]="isTrailerClosing()"
+      (closeModal)="closeTrailer()"
+      (viewDetail)="openMovieDetail($event)"
+      (bookNow)="onBookMovie($event)"
+    />
+  }
+
+  <!-- Product Detail Modal -->
+  @if (selectedMerch(); as p) {
+    <div class="modal-backdrop" (click)="selectedMerch.set(null)">
+      <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <div>
+            <span class="modal-kicker">SẢN PHẨM ĐI KÈM • AURA CINEMA</span>
+            <h3 class="modal-title">{{ p.tenSanPham }}</h3>
+          </div>
+          <button type="button" class="close-btn" aria-label="Đóng" (click)="selectedMerch.set(null)">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+
+        <div class="modal-product-grid">
+          <div class="modal-product-img">
+            @if (p.hinhAnh) {
+              <img [src]="p.hinhAnh" [alt]="p.tenSanPham" />
+            } @else {
+              <div class="poster-placeholder">
+                <span class="material-symbols-outlined">auto_awesome</span>
+              </div>
+            }
+          </div>
+          <div class="modal-product-info">
+            <div class="modal-price tabular-nums">{{ formatCurrency(p.donGia) }}đ</div>
+            <p class="modal-desc">
+              {{ p.moTa || 'Sản phẩm đi kèm độc đáo phục vụ trực tiếp tại quầy rạp Aura Cinema.' }}
+            </p>
+            <div class="modal-chips tabular-nums">
+              <span>Tồn kho: <strong>{{ p.soLuongTon }}</strong></span>
+              <span>Đã chọn: <strong>{{ p.soLuongDaBan }}</strong> lượt</span>
+            </div>
+            <p class="modal-tip">
+              <span class="material-symbols-outlined">info</span>
+              <span>Bạn có thể chọn mua sản phẩm này kèm vé xem phim ngay tại <strong>Bước 3 (Bắp nước &amp; Thanh toán)</strong>.</span>
+            </p>
+          </div>
+        </div>
+
+        <footer class="modal-foot">
+          <button type="button" class="btn-secondary" (click)="selectedMerch.set(null)">Đóng</button>
+          <a routerLink="/phim" class="btn-primary" (click)="selectedMerch.set(null)">
+            <span>Chọn phim đặt kèm</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          </a>
+        </footer>
+      </div>
+    </div>
+  }
+
+  @if (toastMessage()) {
+    <div class="toast-floating" role="status" aria-live="polite">
+      <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+      <span>{{ toastMessage() }}</span>
+    </div>
+  }
+</div>

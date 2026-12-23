@@ -10,6 +10,13 @@ import { TheLoai } from '../../../core/models/the-loai.model';
 import { PhimService } from '../../../core/services/phim.service';
 import { TheLoaiService } from '../../../core/services/the-loai.service';
 import { UploadService } from '../../../core/services/upload.service';
+import {
+  ImageQualityBadge,
+  enhanceImageFileForUpload,
+  enhanceImageUrlToFile,
+  evaluateImageQuality,
+  inspectImageFromUrl,
+} from '../../../core/utils/image-enhancer.util';
 
 type StatusTab = 'all' | 'Dang chieu' | 'Sap chieu' | 'Ngung chieu';
 type ViewMode = 'grid' | 'table';
@@ -67,6 +74,9 @@ export class AdminPhim implements OnInit {
   protected readonly selectedFormGenreIds = signal<number[]>([]);
   protected readonly isUploadingPoster = signal(false);
   protected readonly isUploadingBackdrop = signal(false);
+  protected readonly autoEnhanceUploads = signal(true);
+  protected readonly posterQuality = signal<ImageQualityBadge | null>(null);
+  protected readonly backdropQuality = signal<ImageQualityBadge | null>(null);
   protected readonly isSaving = signal(false);
   protected readonly modalError = signal('');
 
@@ -285,6 +295,8 @@ export class AdminPhim implements OnInit {
       trailer: '',
       moTa: '',
     });
+    this.posterQuality.set(null);
+    this.backdropQuality.set(null);
     this.isModalOpen.set(true);
   }
 
@@ -309,6 +321,8 @@ export class AdminPhim implements OnInit {
     });
     this.syncStatusWithDates();
     this.isModalOpen.set(true);
+    void this.refreshImageQuality('poster', movie.poster ?? '');
+    void this.refreshImageQuality('backdrop', movie.anhNen ?? '');
   }
 
   protected closeModal(): void {
@@ -316,7 +330,28 @@ export class AdminPhim implements OnInit {
     this.isModalOpen.set(false);
   }
 
-  protected onPosterFileSelected(event: Event): void {
+  protected onPosterUrlInput(): void {
+    void this.refreshImageQuality('poster', this.movieForm.controls.poster.value);
+  }
+
+  protected onBackdropUrlInput(): void {
+    void this.refreshImageQuality('backdrop', this.movieForm.controls.anhNen.value);
+  }
+
+  protected async refreshImageQuality(kind: 'poster' | 'backdrop', url: string): Promise<void> {
+    const trimmed = (url || '').trim();
+    if (!trimmed) {
+      if (kind === 'poster') this.posterQuality.set(null);
+      else this.backdropQuality.set(null);
+      return;
+    }
+    const dims = await inspectImageFromUrl(trimmed);
+    const badge = dims ? evaluateImageQuality(dims.width, dims.height, kind) : null;
+    if (kind === 'poster') this.posterQuality.set(badge);
+    else this.backdropQuality.set(badge);
+  }
+
+  protected async onPosterFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -327,19 +362,26 @@ export class AdminPhim implements OnInit {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      this.modalError.set('Dung lượng ảnh tối đa là 5 MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      this.modalError.set('Dung lượng ảnh tối đa là 15 MB.');
       return;
     }
 
     this.isUploadingPoster.set(true);
     this.modalError.set('');
 
-    this.uploadService.uploadPoster(file).subscribe({
+    const processed = await enhanceImageFileForUpload(file, 'poster', this.autoEnhanceUploads());
+
+    this.uploadService.uploadPoster(processed.file).subscribe({
       next: (res) => {
         this.isUploadingPoster.set(false);
         this.movieForm.controls.poster.setValue(res.url);
-        this.showToast('Đã tải ảnh poster lên máy chủ.');
+        void this.refreshImageQuality('poster', res.url);
+        this.showToast(
+          processed.wasUpscaled
+            ? `Đã tự động nâng nét Poster (${processed.origW}×${processed.origH} → ${processed.newW}×${processed.newH} px) và tải lên!`
+            : 'Đã tải ảnh poster lên máy chủ.'
+        );
       },
       error: (err) => {
         this.isUploadingPoster.set(false);
@@ -350,11 +392,67 @@ export class AdminPhim implements OnInit {
     });
   }
 
-  protected clearPoster(): void {
-    this.movieForm.controls.poster.setValue('');
+  protected async enhanceExistingImage(kind: 'poster' | 'backdrop'): Promise<void> {
+    const currentUrl =
+      kind === 'poster'
+        ? this.movieForm.controls.poster.value
+        : this.movieForm.controls.anhNen.value;
+    if (!currentUrl?.trim()) return;
+
+    if (kind === 'poster') this.isUploadingPoster.set(true);
+    else this.isUploadingBackdrop.set(true);
+    this.modalError.set('');
+
+    const processed = await enhanceImageUrlToFile(currentUrl, kind);
+    if (!processed) {
+      if (kind === 'poster') this.isUploadingPoster.set(false);
+      else this.isUploadingBackdrop.set(false);
+      this.modalError.set(
+        'Không thể xử lý trực tiếp URL ảnh ngoài do giới hạn CORS. Hãy tải file ảnh về máy rồi chọn tải lên.'
+      );
+      return;
+    }
+
+    if (!processed.wasUpscaled) {
+      if (kind === 'poster') this.isUploadingPoster.set(false);
+      else this.isUploadingBackdrop.set(false);
+      this.showToast('Ảnh này đã đạt chuẩn độ phân giải HD rồi.');
+      return;
+    }
+
+    const req$ =
+      kind === 'poster'
+        ? this.uploadService.uploadPoster(processed.file)
+        : this.uploadService.uploadBackdrop(processed.file);
+
+    req$.subscribe({
+      next: (res) => {
+        if (kind === 'poster') {
+          this.isUploadingPoster.set(false);
+          this.movieForm.controls.poster.setValue(res.url);
+        } else {
+          this.isUploadingBackdrop.set(false);
+          this.movieForm.controls.anhNen.setValue(res.url);
+        }
+        void this.refreshImageQuality(kind, res.url);
+        this.showToast(
+          `Đã nâng nét thành công (${processed.origW}×${processed.origH} → ${processed.newW}×${processed.newH} px)!`
+        );
+      },
+      error: (err) => {
+        if (kind === 'poster') this.isUploadingPoster.set(false);
+        else this.isUploadingBackdrop.set(false);
+        this.modalError.set(err.error?.message || 'Không thể lưu ảnh đã nâng nét.');
+      },
+    });
   }
 
-  protected onBackdropFileSelected(event: Event): void {
+  protected clearPoster(): void {
+    this.movieForm.controls.poster.setValue('');
+    this.posterQuality.set(null);
+  }
+
+  protected async onBackdropFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -365,19 +463,26 @@ export class AdminPhim implements OnInit {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      this.modalError.set('Dung lượng ảnh tối đa là 5 MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      this.modalError.set('Dung lượng ảnh tối đa là 15 MB.');
       return;
     }
 
     this.isUploadingBackdrop.set(true);
     this.modalError.set('');
 
-    this.uploadService.uploadBackdrop(file).subscribe({
+    const processed = await enhanceImageFileForUpload(file, 'backdrop', this.autoEnhanceUploads());
+
+    this.uploadService.uploadBackdrop(processed.file).subscribe({
       next: (res) => {
         this.isUploadingBackdrop.set(false);
         this.movieForm.controls.anhNen.setValue(res.url);
-        this.showToast('Đã tải ảnh nền (16:9) lên máy chủ.');
+        void this.refreshImageQuality('backdrop', res.url);
+        this.showToast(
+          processed.wasUpscaled
+            ? `Đã tự động nâng nét Ảnh nền (${processed.origW}×${processed.origH} → ${processed.newW}×${processed.newH} px) và tải lên!`
+            : 'Đã tải ảnh nền (16:9) lên máy chủ.'
+        );
       },
       error: (err) => {
         this.isUploadingBackdrop.set(false);
@@ -390,6 +495,7 @@ export class AdminPhim implements OnInit {
 
   protected clearBackdrop(): void {
     this.movieForm.controls.anhNen.setValue('');
+    this.backdropQuality.set(null);
   }
 
   protected isGenreSelected(theLoaiId: number): boolean {

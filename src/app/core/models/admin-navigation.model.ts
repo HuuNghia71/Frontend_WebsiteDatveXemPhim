@@ -32,7 +32,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { label: 'Đơn đặt vé', route: '/admin/don-dat-ve', icon: 'confirmation_number', badge: 12 },
       { label: 'Thanh toán', route: '/admin/thanh-toan', icon: 'credit_card' },
-      { label: 'Đồ ăn, thức uống', route: '/admin/do-an', icon: 'fastfood' },
+      { label: 'Đồ ăn, thức uống & Quà tặng', route: '/admin/do-an', icon: 'fastfood' },
       { label: 'Quản lý combo', route: '/admin/combo', icon: 'local_mall' },
       { label: 'Khuyến mãi', route: '/admin/khuyen-mai', icon: 'redeem' },
     ],

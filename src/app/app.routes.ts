@@ -80,8 +80,10 @@ export const routes: Routes = [
       },
       {
         path: 'khuyen-mai',
-        component: AdminPlaceholder,
-        data: { title: 'Khuyến mãi', group: 'Bán vé & Dịch vụ', icon: 'redeem' },
+        loadComponent: () =>
+          import('./features/admin/khuyen-mai/admin-khuyen-mai').then(
+            (m) => m.AdminKhuyenMai
+          ),
       },
 
       // Nhóm 4: Khách hàng & Hệ thống
@@ -110,6 +112,20 @@ export const routes: Routes = [
   {
     path: 'phim',
     component: ClientPhim,
+  },
+  {
+    path: 'khuyen-mai',
+    loadComponent: () =>
+      import('./features/client/khuyen-mai/client-khuyen-mai').then(
+        (m) => m.ClientKhuyenMai
+      ),
+  },
+  {
+    path: 'tin-tuc',
+    loadComponent: () =>
+      import('./features/client/tin-tuc/client-tin-tuc').then(
+        (m) => m.ClientTinTuc
+      ),
   },
   {
     path: 'dat-ve',

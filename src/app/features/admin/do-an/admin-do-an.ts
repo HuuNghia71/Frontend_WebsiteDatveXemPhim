@@ -643,6 +643,14 @@ export class AdminDoAn implements OnInit, OnDestroy {
     if (lower === 'bap' || lower.includes('bắp')) return 'Bap';
     if (lower === 'nuoc' || lower.includes('nước')) return 'Nuoc';
     if (lower === 'do an' || lower.includes('đồ ăn')) return 'Do an';
+    if (
+      lower === 'qua uu dai' ||
+      lower.includes('quà') ||
+      lower.includes('qua tang') ||
+      lower.includes('qua uu')
+    ) {
+      return 'Qua uu dai';
+    }
     return 'Khac';
   }
 
@@ -654,6 +662,8 @@ export class AdminDoAn implements OnInit, OnDestroy {
         return 'Nước uống';
       case 'Do an':
         return 'Đồ ăn nhẹ';
+      case 'Qua uu dai':
+        return 'Quà ưu đãi';
       case 'Combo':
         return 'Combo';
       default:

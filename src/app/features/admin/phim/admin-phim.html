@@ -607,7 +607,17 @@
 
         <!-- Poster Upload (lưu tại Backend wwwroot/uploads/posters) -->
         <div class="form-field">
-          <label>Ảnh Poster phim</label>
+          <div class="label-row-between">
+            <label>Ảnh Poster phim</label>
+            <label class="enhance-toggle">
+              <input
+                type="checkbox"
+                [checked]="autoEnhanceUploads()"
+                (change)="autoEnhanceUploads.set($any($event.target).checked)"
+              />
+              <span>Tự động nâng nét lên HD khi ảnh nhỏ</span>
+            </label>
+          </div>
           <div class="poster-upload-row">
             <div class="poster-preview-box">
               @if (movieForm.controls.poster.value) {
@@ -627,7 +637,7 @@
               <div class="poster-btn-group">
                 <label class="upload-file-btn" [class.upload-file-btn--disabled]="isUploadingPoster()">
                   <span class="material-symbols-outlined" aria-hidden="true">upload</span>
-                  <span>{{ isUploadingPoster() ? 'Đang tải ảnh...' : 'Chọn ảnh từ máy' }}</span>
+                  <span>{{ isUploadingPoster() ? 'Đang xử lý & tải ảnh...' : 'Chọn ảnh từ máy' }}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
@@ -636,6 +646,18 @@
                     (change)="onPosterFileSelected($event)"
                   />
                 </label>
+
+                @if (movieForm.controls.poster.value && posterQuality() && posterQuality()!.level !== 'hd') {
+                  <button
+                    type="button"
+                    class="upload-file-btn"
+                    [disabled]="isUploadingPoster()"
+                    (click)="enhanceExistingImage('poster')"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+                    <span>Nâng nét HD</span>
+                  </button>
+                }
 
                 @if (movieForm.controls.poster.value) {
                   <button
@@ -649,14 +671,29 @@
                 }
               </div>
 
+              @if (posterQuality(); as pq) {
+                <span
+                  class="quality-pill"
+                  [class.quality-pill--hd]="pq.level === 'hd'"
+                  [class.quality-pill--med]="pq.level === 'medium'"
+                  [class.quality-pill--low]="pq.level === 'low'"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ pq.level === 'hd' ? 'hd' : 'warning' }}
+                  </span>
+                  <span>{{ pq.label }}</span>
+                </span>
+              }
+
               <span class="upload-hint">
-                Ảnh tải lên sẽ lưu trực tiếp tại Backend (JPG, PNG, WEBP — tối đa 5 MB). Hoặc dán URL bên dưới:
+                JPG, PNG, WEBP tối đa 15 MB. Khuyến nghị ảnh dọc 2:3 (≥ 900×1350 px). Hoặc dán URL bên dưới:
               </span>
 
               <input
                 id="f-poster"
                 type="text"
                 formControlName="poster"
+                (blur)="onPosterUrlInput()"
                 placeholder="/uploads/posters/... hoặc https://..."
                 class="mono-input"
               />
@@ -686,7 +723,7 @@
               <div class="poster-btn-group">
                 <label class="upload-file-btn" [class.upload-file-btn--disabled]="isUploadingBackdrop()">
                   <span class="material-symbols-outlined" aria-hidden="true">upload</span>
-                  <span>{{ isUploadingBackdrop() ? 'Đang tải ảnh nền...' : 'Chọn ảnh nền (16:9)' }}</span>
+                  <span>{{ isUploadingBackdrop() ? 'Đang xử lý & tải ảnh nền...' : 'Chọn ảnh nền (16:9)' }}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
@@ -695,6 +732,18 @@
                     (change)="onBackdropFileSelected($event)"
                   />
                 </label>
+
+                @if (movieForm.controls.anhNen.value && backdropQuality() && backdropQuality()!.level !== 'hd') {
+                  <button
+                    type="button"
+                    class="upload-file-btn"
+                    [disabled]="isUploadingBackdrop()"
+                    (click)="enhanceExistingImage('backdrop')"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+                    <span>Nâng nét Full HD</span>
+                  </button>
+                }
 
                 @if (movieForm.controls.anhNen.value) {
                   <button
@@ -708,14 +757,29 @@
                 }
               </div>
 
+              @if (backdropQuality(); as bq) {
+                <span
+                  class="quality-pill"
+                  [class.quality-pill--hd]="bq.level === 'hd'"
+                  [class.quality-pill--med]="bq.level === 'medium'"
+                  [class.quality-pill--low]="bq.level === 'low'"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ bq.level === 'hd' ? 'hd' : 'warning' }}
+                  </span>
+                  <span>{{ bq.label }}</span>
+                </span>
+              }
+
               <span class="upload-hint">
-                Khuyến nghị ảnh ngang 16:9 (1920×1080). Nếu bỏ trống, Trang chủ sẽ tự dùng ảnh Poster.
+                Khuyến nghị ảnh ngang 16:9 (≥ 1920×1080 px, tối đa 15 MB). Nếu ảnh nhỏ, hệ thống sẽ tự động nâng nét.
               </span>
 
               <input
                 id="f-backdrop"
                 type="text"
                 formControlName="anhNen"
+                (blur)="onBackdropUrlInput()"
                 placeholder="/uploads/backdrops/... hoặc https://..."
                 class="mono-input"
               />

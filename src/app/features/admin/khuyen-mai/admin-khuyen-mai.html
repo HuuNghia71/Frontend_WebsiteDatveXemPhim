@@ -1,0 +1,790 @@
+<div class="promos-page">
+  <!-- Header -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý Khuyến mãi &amp; Mã giảm giá</h1>
+      <p class="page-subtitle">
+        Tạo mã voucher giảm theo phần trăm hoặc tiền cố định, kiểm soát hạn mức và đối soát tổng tiền giảm trực tiếp với Thanh toán.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="secondary-btn" [disabled]="isLoading()" (click)="loadData()">
+        <span class="material-symbols-outlined" [class.spin]="isLoading()" aria-hidden="true">refresh</span>
+        <span>Làm mới</span>
+      </button>
+
+      <a routerLink="/admin/thanh-toan" class="secondary-btn">
+        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        <span>Đối soát Thanh toán</span>
+      </a>
+
+      <button type="button" class="primary-btn" (click)="openCreateModal()">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        <span>Tạo mã khuyến mãi</span>
+      </button>
+    </div>
+  </header>
+
+  @if (loadError()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ loadError() }}</span>
+    </div>
+  }
+
+  <!-- 4 Summary KPI Cards -->
+  <section class="kpi-grid" aria-label="Tổng quan khuyến mãi">
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Đang hoạt động</span>
+        <span class="material-symbols-outlined kpi-icon kpi-icon--secondary" aria-hidden="true">verified</span>
+      </div>
+      <span class="kpi-value kpi-value--secondary tabular-nums">
+        {{ summary().dangHoatDong }} <span class="kpi-unit">/ {{ summary().tongChuongTrinh }} mã</span>
+      </span>
+      <span class="kpi-sub">Đang mở hiệu lực cho khách áp dụng</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Lịch chạy &amp; Trạng thái khác</span>
+        <span class="material-symbols-outlined kpi-icon kpi-icon--primary" aria-hidden="true">event_upcoming</span>
+      </div>
+      <span class="kpi-value kpi-value--primary tabular-nums">
+        {{ summary().sapDienRa }} <span class="kpi-unit">sắp diễn ra</span>
+      </span>
+      <span class="kpi-sub tabular-nums">
+        {{ summary().tamNgung }} tạm ngưng • {{ summary().hetHanHoacHetLuot }} hết hạn / hết lượt
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tổng lượt đã áp dụng</span>
+        <span class="material-symbols-outlined kpi-icon kpi-icon--primary" aria-hidden="true">confirmation_number</span>
+      </div>
+      <span class="kpi-value tabular-nums">{{ summary().tongLuotDaDung }} đơn</span>
+      <span class="kpi-sub">Chỉ tính các đơn đã thanh toán thành công</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tổng tiền đã giảm giá</span>
+        <span class="material-symbols-outlined kpi-icon kpi-icon--warning" aria-hidden="true">savings</span>
+      </div>
+      <span class="kpi-value kpi-value--warning tabular-nums">
+        {{ formatCurrency(summary().tongTienDaGiam) }}đ
+      </span>
+      <span class="kpi-sub">Khớp cột Giảm giá tại Đối soát thanh toán</span>
+    </article>
+  </section>
+
+  <!-- Filter Toolbar -->
+  <section class="toolbar" aria-label="Bộ lọc khuyến mãi">
+    <div class="toolbar-left">
+      <div role="tablist" aria-label="Lọc trạng thái khuyến mãi" class="status-tabs">
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.status-tab--active]="statusTab() === 'all'"
+          (click)="statusTab.set('all')"
+        >
+          Tất cả <span class="tab-count tabular-nums">{{ tabCounts().all }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.status-tab--active]="statusTab() === 'active'"
+          (click)="statusTab.set('active')"
+        >
+          Đang chạy <span class="tab-count tabular-nums">{{ tabCounts().active }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.status-tab--active]="statusTab() === 'upcoming'"
+          (click)="statusTab.set('upcoming')"
+        >
+          Sắp diễn ra <span class="tab-count tabular-nums">{{ tabCounts().upcoming }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.status-tab--active]="statusTab() === 'expired'"
+          (click)="statusTab.set('expired')"
+        >
+          Hết hạn / Hết lượt <span class="tab-count tabular-nums">{{ tabCounts().expired }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.status-tab--active]="statusTab() === 'paused'"
+          (click)="statusTab.set('paused')"
+        >
+          Tạm ngưng <span class="tab-count tabular-nums">{{ tabCounts().paused }}</span>
+        </button>
+      </div>
+
+      <div class="type-chips" aria-label="Lọc theo hình thức giảm">
+        <button
+          type="button"
+          class="type-chip"
+          [class.type-chip--active]="discountFilter() === 'all'"
+          (click)="discountFilter.set('all')"
+        >
+          Tất cả loại
+        </button>
+        <button
+          type="button"
+          class="type-chip"
+          [class.type-chip--active]="discountFilter() === 'PERCENT'"
+          (click)="discountFilter.set('PERCENT')"
+        >
+          Giảm %
+        </button>
+        <button
+          type="button"
+          class="type-chip"
+          [class.type-chip--active]="discountFilter() === 'FIXED'"
+          (click)="discountFilter.set('FIXED')"
+        >
+          Giảm tiền mặt
+        </button>
+      </div>
+    </div>
+
+    <label class="inline-search">
+      <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+      <input
+        type="search"
+        class="search-input"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Tìm mã voucher hoặc tên chương trình..."
+        aria-label="Tìm kiếm khuyến mãi"
+      />
+    </label>
+  </section>
+
+  <!-- Main Table -->
+  <section class="table-card">
+    @if (isLoading() && items().length === 0) {
+      <div class="state-box">
+        <span class="material-symbols-outlined spin state-icon" aria-hidden="true">progress_activity</span>
+        <p>Đang tải danh sách khuyến mãi...</p>
+      </div>
+    } @else if (filteredItems().length === 0) {
+      <div class="state-box">
+        <span class="material-symbols-outlined state-icon" aria-hidden="true">redeem</span>
+        <p class="state-title">Chưa có chương trình khuyến mãi nào khớp bộ lọc</p>
+        <p class="state-sub">Nhấn "Tạo mã khuyến mãi" để phát hành mã ưu đãi đầu tiên cho khách đặt vé.</p>
+        @if (items().length === 0) {
+          <button type="button" class="primary-btn" (click)="openCreateModal()">
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+            <span>Tạo mã khuyến mãi ngay</span>
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mã &amp; Chương trình</th>
+              <th>Mức giảm &amp; Điều kiện</th>
+              <th>Thời gian hiệu lực</th>
+              <th>Hạn mức &amp; Lượt dùng</th>
+              <th class="text-right">Hiệu quả giảm giá</th>
+              <th>Trạng thái</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredItems(); track item.khuyenMaiId) {
+              <tr [class.row--muted]="item.trangThaiHienThi === 'HetHan' || item.trangThaiHienThi === 'TamNgung'">
+                <!-- Mã & Tên -->
+                <td>
+                  <div class="promo-identity">
+                    <div class="code-row">
+                      <button
+                        type="button"
+                        class="voucher-code"
+                        title="Bấm để sao chép mã"
+                        (click)="copyCode(item.maKhuyenMai)"
+                      >
+                        <span class="material-symbols-outlined code-icon" aria-hidden="true">confirmation_number</span>
+                        <span>{{ item.maKhuyenMai }}</span>
+                        <span class="material-symbols-outlined copy-icon" aria-hidden="true">
+                          {{ copiedCode() === item.maKhuyenMai ? 'check' : 'content_copy' }}
+                        </span>
+                      </button>
+                      <span
+                        class="kind-pill"
+                        [class.kind-pill--percent]="item.loaiGiamGia === 'PERCENT'"
+                        [class.kind-pill--fixed]="item.loaiGiamGia === 'FIXED'"
+                      >
+                        {{ item.loaiGiamGia === 'PERCENT' ? 'Theo %' : 'Tiền mặt' }}
+                      </span>
+                    </div>
+                    <span class="promo-name">{{ item.tenKhuyenMai }}</span>
+                  </div>
+                </td>
+
+                <!-- Mức giảm & Điều kiện -->
+                <td>
+                  <div class="discount-cell">
+                    <strong class="discount-amount tabular-nums">{{ formatDiscountLabel(item) }}</strong>
+                    <div class="cond-list">
+                      <span>
+                        @if (item.donHangToiThieu > 0) {
+                          Đơn tối thiểu {{ formatCurrency(item.donHangToiThieu) }}đ
+                        } @else {
+                          Không yêu cầu đơn tối thiểu
+                        }
+                      </span>
+                      @if (item.loaiGiamGia === 'PERCENT' && item.giamToiDa) {
+                        <span>• Tối đa {{ formatCurrency(item.giamToiDa) }}đ</span>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Thời gian hiệu lực -->
+                <td>
+                  <div class="time-cell tabular-nums">
+                    <span class="time-range">{{ formatDateTime(item.ngayBatDau) }}</span>
+                    <span class="time-range time-range--end">→ {{ formatDateTime(item.ngayKetThuc) }}</span>
+                    <span
+                      class="time-hint"
+                      [class.time-hint--expired]="item.trangThaiHienThi === 'HetHan'"
+                      [class.time-hint--upcoming]="item.trangThaiHienThi === 'SapDienRa'"
+                    >
+                      {{ getTimeHint(item) }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Hạn mức & Lượt dùng -->
+                <td>
+                  <div class="quota-cell tabular-nums">
+                    @if (item.soLuong === null) {
+                      <span class="quota-main">Không giới hạn lượt</span>
+                      <span class="quota-sub">Đã áp dụng: <strong>{{ item.soLuotDaDung }}</strong> đơn</span>
+                    } @else {
+                      <div class="quota-top">
+                        <span class="quota-main">Còn <strong>{{ item.soLuong }}</strong> lượt</span>
+                        <span class="quota-used">Đã dùng {{ item.soLuotDaDung }}</span>
+                      </div>
+                      <div class="quota-bar" aria-hidden="true">
+                        <div
+                          class="quota-bar-fill"
+                          [class.quota-bar-fill--empty]="item.soLuong <= 0"
+                          [style.width.%]="getQuotaPercent(item)"
+                        ></div>
+                      </div>
+                    }
+                  </div>
+                </td>
+
+                <!-- Hiệu quả giảm giá -->
+                <td class="text-right">
+                  <div class="impact-cell tabular-nums">
+                    <strong class="impact-discount">
+                      {{ item.tongTienDaGiam > 0 ? '-' + formatCurrency(item.tongTienDaGiam) + 'đ' : '0đ' }}
+                    </strong>
+                    <span class="impact-revenue">
+                      Doanh thu: {{ formatCurrency(item.tongDoanhThuTuMa) }}đ
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Trạng thái -->
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-badge--active]="item.trangThaiHienThi === 'DangHoatDong'"
+                    [class.status-badge--upcoming]="item.trangThaiHienThi === 'SapDienRa'"
+                    [class.status-badge--expired]="item.trangThaiHienThi === 'HetHan' || item.trangThaiHienThi === 'HetLuot'"
+                    [class.status-badge--paused]="item.trangThaiHienThi === 'TamNgung'"
+                  >
+                    {{ item.nhanTrangThai }}
+                  </span>
+                </td>
+
+                <!-- Thao tác -->
+                <td class="text-right">
+                  <div class="action-group">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      [class.icon-btn--active]="item.trangThai"
+                      [disabled]="togglingId() === item.khuyenMaiId"
+                      [title]="item.trangThai ? 'Tạm ngưng mã này' : 'Kích hoạt lại mã này'"
+                      (click)="toggleStatus(item)"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">
+                        {{ item.trangThai ? 'pause_circle' : 'play_circle' }}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      title="Chỉnh sửa khuyến mãi"
+                      (click)="openEditModal(item)"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      title="Nhân bản thành mã mới"
+                      (click)="duplicatePromo(item)"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn--danger"
+                      [class.icon-btn--locked]="!item.coTheXoa"
+                      [title]="
+                        item.coTheXoa
+                          ? 'Xóa vĩnh viễn mã khuyến mãi'
+                          : 'Đã có ' + item.tongDonLienKet + ' đơn hàng sử dụng — chỉ có thể Tạm ngưng'
+                      "
+                      (click)="confirmDelete(item)"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+<!-- Create / Edit Modal with Live Voucher Preview & Discount Simulator -->
+@if (isModalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div
+      class="modal-panel modal-panel--wide"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="promo-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="promo-modal-title" class="modal-title">
+            {{ editingItem() ? 'Chỉnh sửa chương trình khuyến mãi' : 'Tạo mã khuyến mãi mới' }}
+          </h2>
+          <p class="modal-subtitle">
+            Thiết lập điều kiện áp dụng và kiểm tra công thức tính giảm giá ngay bên phải.
+          </p>
+        </div>
+        <button type="button" class="icon-btn" aria-label="Đóng" (click)="closeModal()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body-grid">
+        <!-- Left: Form -->
+        <div class="form-col">
+          @if (formError()) {
+            <div class="error-banner" role="alert">
+              <span class="material-symbols-outlined" aria-hidden="true">error</span>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          @if (isLockedByOrders()) {
+            <div class="info-banner">
+              <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+              <span>
+                Mã đã phát sinh <strong>{{ editingItem()!.tongDonLienKet }}</strong> đơn hàng nên khóa
+                <strong>Mã code</strong> và <strong>Loại giảm giá</strong> để bảo toàn đối soát kế toán.
+              </span>
+            </div>
+          }
+
+          <!-- Mã & Tên -->
+          <div class="field-row field-row--code">
+            <div class="field-group">
+              <label class="field-label" for="promo-code">Mã khuyến mãi <span class="req">*</span></label>
+              <div class="code-input-wrap">
+                <input
+                  id="promo-code"
+                  type="text"
+                  class="field-input field-input--mono"
+                  [ngModel]="formMaKhuyenMai()"
+                  (ngModelChange)="onCodeInput($event)"
+                  [disabled]="isLockedByOrders()"
+                  maxlength="30"
+                  placeholder="VD: AURA20, TET2026"
+                />
+                @if (!isLockedByOrders()) {
+                  <button
+                    type="button"
+                    class="gen-btn"
+                    title="Tạo mã ngẫu nhiên"
+                    (click)="generateRandomCode()"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">casino</span>
+                    <span>Tạo mã</span>
+                  </button>
+                }
+              </div>
+              <span class="field-hint">3–30 ký tự in hoa không dấu (A-Z, 0-9, -, _)</span>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="promo-name">Tên chương trình <span class="req">*</span></label>
+              <input
+                id="promo-name"
+                type="text"
+                class="field-input"
+                [ngModel]="formTenKhuyenMai()"
+                (ngModelChange)="formTenKhuyenMai.set($event)"
+                maxlength="150"
+                placeholder="VD: Ưu đãi thành viên cuối tuần giảm 15%"
+              />
+            </div>
+          </div>
+
+          <!-- Loại giảm giá -->
+          <div class="field-group">
+            <span class="field-label">Hình thức giảm giá <span class="req">*</span></span>
+            <div class="type-selector">
+              <button
+                type="button"
+                class="type-option"
+                [class.type-option--active]="formLoaiGiamGia() === 'PERCENT'"
+                [disabled]="isLockedByOrders()"
+                (click)="selectDiscountType('PERCENT')"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">percent</span>
+                <div>
+                  <strong>Giảm theo phần trăm (%)</strong>
+                  <span>Ví dụ: Giảm 15%, tối đa 50,000đ</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="type-option"
+                [class.type-option--active]="formLoaiGiamGia() === 'FIXED'"
+                [disabled]="isLockedByOrders()"
+                (click)="selectDiscountType('FIXED')"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                <div>
+                  <strong>Giảm tiền cố định (VNĐ)</strong>
+                  <span>Ví dụ: Trừ thẳng 30,000đ vào tổng đơn</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Giá trị giảm / Tối đa / Đơn tối thiểu -->
+          <div class="field-row" [class.field-row--three]="formLoaiGiamGia() === 'PERCENT'">
+            <div class="field-group">
+              <label class="field-label" for="promo-value">
+                {{ formLoaiGiamGia() === 'PERCENT' ? 'Phần trăm giảm (%)' : 'Số tiền giảm (VNĐ)' }}
+                <span class="req">*</span>
+              </label>
+              <input
+                id="promo-value"
+                type="number"
+                class="field-input tabular-nums"
+                [ngModel]="formGiaTriGiam()"
+                (ngModelChange)="formGiaTriGiam.set(+$event)"
+                [min]="1"
+                [max]="formLoaiGiamGia() === 'PERCENT' ? 100 : 50000000"
+                [step]="formLoaiGiamGia() === 'PERCENT' ? 1 : 5000"
+              />
+            </div>
+
+            @if (formLoaiGiamGia() === 'PERCENT') {
+              <div class="field-group">
+                <label class="field-label" for="promo-max">Giảm tối đa (VNĐ)</label>
+                <input
+                  id="promo-max"
+                  type="number"
+                  class="field-input tabular-nums"
+                  [ngModel]="formGiamToiDa()"
+                  (ngModelChange)="formGiamToiDa.set($event === '' || $event === null ? null : +$event)"
+                  min="1000"
+                  step="5000"
+                  placeholder="Không giới hạn"
+                />
+              </div>
+            }
+
+            <div class="field-group">
+              <label class="field-label" for="promo-min">Đơn tối thiểu (VNĐ)</label>
+              <input
+                id="promo-min"
+                type="number"
+                class="field-input tabular-nums"
+                [ngModel]="formDonHangToiThieu()"
+                (ngModelChange)="formDonHangToiThieu.set(+$event || 0)"
+                min="0"
+                step="10000"
+              />
+            </div>
+          </div>
+
+          <!-- Thời gian hiệu lực -->
+          <div class="field-group">
+            <div class="label-with-presets">
+              <span class="field-label">Thời gian hiệu lực <span class="req">*</span></span>
+              <div class="quick-presets">
+                <button type="button" class="preset-btn" (click)="applyQuickDuration(7)">+7 ngày</button>
+                <button type="button" class="preset-btn" (click)="applyQuickDuration(30)">+30 ngày</button>
+                <button type="button" class="preset-btn" (click)="applyQuickDuration(90)">+90 ngày</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-sub-label" for="promo-start">Bắt đầu</label>
+                <input
+                  id="promo-start"
+                  type="datetime-local"
+                  class="field-input tabular-nums"
+                  [ngModel]="formNgayBatDau()"
+                  (ngModelChange)="formNgayBatDau.set($event)"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-sub-label" for="promo-end">Kết thúc</label>
+                <input
+                  id="promo-end"
+                  type="datetime-local"
+                  class="field-input tabular-nums"
+                  [ngModel]="formNgayKetThuc()"
+                  (ngModelChange)="formNgayKetThuc.set($event)"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Số lượng & Trạng thái -->
+          <div class="field-row">
+            <div class="field-group">
+              <div class="label-with-presets">
+                <label class="field-label" for="promo-qty">Số lượng lượt dùng</label>
+                <label class="checkbox-inline">
+                  <input
+                    type="checkbox"
+                    [ngModel]="formKhongGioiHanLuot()"
+                    (ngModelChange)="formKhongGioiHanLuot.set($event)"
+                  />
+                  <span>Không giới hạn</span>
+                </label>
+              </div>
+              <input
+                id="promo-qty"
+                type="number"
+                class="field-input tabular-nums"
+                [disabled]="formKhongGioiHanLuot()"
+                [ngModel]="formKhongGioiHanLuot() ? null : formSoLuong()"
+                (ngModelChange)="formSoLuong.set($event === '' || $event === null ? null : +$event)"
+                min="0"
+                placeholder="VD: 100"
+              />
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Trạng thái phát hành</span>
+              <label class="toggle-card">
+                <input
+                  type="checkbox"
+                  [ngModel]="formTrangThai()"
+                  (ngModelChange)="formTrangThai.set($event)"
+                />
+                <span>
+                  <strong>{{ formTrangThai() ? 'Đang bật (Cho phép áp dụng)' : 'Tạm ngưng (Ẩn với khách)' }}</strong>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Voucher Preview & Discount Simulator -->
+        <aside class="preview-col" aria-label="Xem trước voucher và mô phỏng tính tiền">
+          <div class="preview-section">
+            <span class="preview-kicker">XEM TRƯỚC THẺ VOUCHER KHÁCH HÀNG</span>
+            <div class="voucher-ticket">
+              <div class="voucher-ticket-top">
+                <span class="voucher-badge">
+                  {{ formLoaiGiamGia() === 'PERCENT' ? 'VOUCHER GIẢM %' : 'VOUCHER TIỀN MẶT' }}
+                </span>
+                <span class="voucher-status-dot" [class.voucher-status-dot--off]="!formTrangThai()">
+                  {{ formTrangThai() ? 'Hoạt động' : 'Tạm ngưng' }}
+                </span>
+              </div>
+
+              <div class="voucher-value tabular-nums">
+                {{
+                  formatDiscountLabel({
+                    loaiGiamGia: formLoaiGiamGia(),
+                    giaTriGiam: formGiaTriGiam() || 0
+                  })
+                }}
+              </div>
+
+              <p class="voucher-title">
+                {{ formTenKhuyenMai().trim() || 'Tên chương trình ưu đãi Aura Cinema' }}
+              </p>
+
+              <div class="voucher-meta">
+                <span>
+                  @if ((formDonHangToiThieu() || 0) > 0) {
+                    Đơn từ {{ formatCurrency(formDonHangToiThieu()) }}đ
+                  } @else {
+                    Áp dụng mọi đơn vé &amp; combo
+                  }
+                </span>
+                @if (formLoaiGiamGia() === 'PERCENT' && formGiamToiDa()) {
+                  <span>• Tối đa {{ formatCurrency(formGiamToiDa()) }}đ</span>
+                }
+              </div>
+
+              <div class="voucher-divider"></div>
+
+              <div class="voucher-footer">
+                <span class="voucher-code-preview">
+                  {{ formMaKhuyenMai().trim() || 'MA_VOUCHER' }}
+                </span>
+                <span class="voucher-quota-preview tabular-nums">
+                  {{ formKhongGioiHanLuot() ? '∞ lượt' : 'Còn ' + (formSoLuong() ?? 0) + ' lượt' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="simulator-box">
+            <div class="simulator-head">
+              <span class="material-symbols-outlined" aria-hidden="true">calculate</span>
+              <span>Mô phỏng tính tiền giảm</span>
+            </div>
+
+            <label class="field-sub-label" for="sim-order">Giả lập tổng đơn hàng (Vé + Bắp nước)</label>
+            <input
+              id="sim-order"
+              type="number"
+              class="field-input tabular-nums"
+              [ngModel]="simulatorOrderAmount()"
+              (ngModelChange)="simulatorOrderAmount.set(+$event || 0)"
+              min="0"
+              step="10000"
+            />
+            <div class="sim-presets">
+              <button type="button" class="preset-btn" (click)="simulatorOrderAmount.set(100000)">100,000đ</button>
+              <button type="button" class="preset-btn" (click)="simulatorOrderAmount.set(250000)">250,000đ</button>
+              <button type="button" class="preset-btn" (click)="simulatorOrderAmount.set(500000)">500,000đ</button>
+            </div>
+
+            <div class="sim-results tabular-nums">
+              <div class="sim-row">
+                <span>Tổng trước giảm</span>
+                <span>{{ formatCurrency(simulatorOrderAmount()) }}đ</span>
+              </div>
+              <div class="sim-row">
+                <span>Tiền được giảm</span>
+                <strong [class.sim-discount-ok]="simulatorResult().eligible" [class.sim-discount-no]="!simulatorResult().eligible">
+                  -{{ formatCurrency(simulatorResult().discount) }}đ
+                </strong>
+              </div>
+              <div class="sim-row sim-row--total">
+                <span>Khách cần thanh toán</span>
+                <strong>{{ formatCurrency(simulatorResult().finalTotal) }}đ</strong>
+              </div>
+              <p
+                class="sim-note"
+                [class.sim-note--ok]="simulatorResult().eligible"
+                [class.sim-note--warn]="!simulatorResult().eligible"
+              >
+                {{ simulatorResult().reason }}
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="secondary-btn" [disabled]="isSaving()" (click)="closeModal()">
+          Hủy bỏ
+        </button>
+        <button type="button" class="primary-btn" [disabled]="isSaving()" (click)="savePromo()">
+          <span class="material-symbols-outlined" [class.spin]="isSaving()" aria-hidden="true">
+            {{ isSaving() ? 'progress_activity' : 'save' }}
+          </span>
+          <span>{{ editingItem() ? 'Lưu thay đổi' : 'Tạo mã khuyến mãi' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (deletingItem(); as target) {
+  <div class="modal-backdrop" (click)="closeDeleteModal()">
+    <div
+      class="modal-panel modal-panel--sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-promo-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="delete-promo-title" class="modal-title">Xác nhận xóa khuyến mãi</h2>
+        <button type="button" class="icon-btn" aria-label="Đóng" (click)="closeDeleteModal()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="modal-body-simple">
+        <p>
+          Bạn có chắc chắn muốn xóa vĩnh viễn mã khuyến mãi
+          <strong class="mono-inline">{{ target.maKhuyenMai }}</strong> ({{ target.tenKhuyenMai }})?
+        </p>
+        <p class="delete-hint">Hành động này không thể hoàn tác.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="secondary-btn" [disabled]="isDeleting()" (click)="closeDeleteModal()">
+          Hủy bỏ
+        </button>
+        <button type="button" class="danger-btn" [disabled]="isDeleting()" (click)="executeDelete()">
+          <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+          <span>{{ isDeleting() ? 'Đang xóa...' : 'Xóa mã này' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast -->
+@if (toastMessage()) {
+  <div
+    class="toast-floating"
+    [class.toast-floating--error]="toastType() === 'error'"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined" aria-hidden="true">
+      {{ toastType() === 'error' ? 'error' : 'check_circle' }}
+    </span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

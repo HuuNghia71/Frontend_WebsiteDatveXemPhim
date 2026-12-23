@@ -506,9 +506,8 @@ export class ClientTaiKhoan implements OnInit, OnDestroy {
   }
 
   formatPromoDiscount(p: KhachHangPromoItem): string {
-    const isPercent =
-      (p.loaiGiamGia || '').toLowerCase().includes('phan') ||
-      (p.loaiGiamGia || '').includes('%');
+    const loai = (p.loaiGiamGia || '').toLowerCase();
+    const isPercent = loai === 'percent' || loai.includes('phan') || loai.includes('%');
     return isPercent ? `Giảm ${Math.round(p.giaTriGiam)}%` : `Giảm ${this.formatCurrency(p.giaTriGiam)}đ`;
   }
 

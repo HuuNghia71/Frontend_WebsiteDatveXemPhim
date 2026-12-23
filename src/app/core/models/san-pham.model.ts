@@ -1,4 +1,4 @@
-export type LoaiSanPhamCode = 'Bap' | 'Nuoc' | 'Do an' | 'Khac';
+export type LoaiSanPhamCode = 'Bap' | 'Nuoc' | 'Do an' | 'Qua uu dai' | 'Khac';
 export type ConcessionFilterTab = 'all' | LoaiSanPhamCode | 'Combo';
 
 export interface SanPham {

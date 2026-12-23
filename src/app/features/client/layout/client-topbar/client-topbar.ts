@@ -47,8 +47,8 @@ export class ClientTopbar {
   readonly navItems: ClientNavItem[] = [
     { id: 'home', label: 'Trang chủ', icon: 'home', route: '/', exact: true },
     { id: 'phim', label: 'Phim', icon: 'movie', route: '/phim', exact: false },
-    { id: 'khuyen-mai', label: 'Khuyến mãi', icon: 'local_offer', route: '/', fragment: 'khuyen-mai', exact: false },
-    { id: 'tin-tuc', label: 'Tin tức', icon: 'newspaper', route: '/', fragment: 'tin-tuc', exact: false },
+    { id: 'khuyen-mai', label: 'Khuyến mãi', icon: 'local_offer', route: '/khuyen-mai', exact: false },
+    { id: 'tin-tuc', label: 'Tin tức', icon: 'newspaper', route: '/tin-tuc', exact: false },
     { id: 'gioi-thieu', label: 'Giới thiệu', icon: 'info', route: '/', fragment: 'gioi-thieu', exact: false },
   ];
 

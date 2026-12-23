@@ -1,0 +1,481 @@
+<div class="promo-shell">
+  <!-- Theater Atmosphere (GPU-only, 120+ FPS) -->
+  <div class="theater-bg" aria-hidden="true">
+    <div class="screen-ambient-glow"></div>
+    <div class="theater-acoustic-ribs"></div>
+    <div class="projector-beam-cone"></div>
+    <div class="projector-lens-glow"></div>
+    <div class="screen-horizon-arc"></div>
+    <div class="stage-sheen"></div>
+  </div>
+
+  <app-client-topbar activeKey="khuyen-mai" />
+
+  <main class="promo-main">
+    <!-- Hero Editorial Banner -->
+    <section class="promo-hero">
+      <span class="reticle reticle--tl" aria-hidden="true"></span>
+      <span class="reticle reticle--tr" aria-hidden="true"></span>
+      <span class="reticle reticle--bl" aria-hidden="true"></span>
+      <span class="reticle reticle--br" aria-hidden="true"></span>
+
+      <div class="hero-copy">
+        <span class="eyebrow">AURA CINEMA • ƯU ĐÃI &amp; ĐẶC QUYỀN THÀNH VIÊN</span>
+        <h1 class="hero-title">
+          Kho Khuyến Mãi &amp; Quà Tặng<span class="title-dot">.</span>
+        </h1>
+        <p class="hero-desc">
+          Săn mã giảm giá vé xem phim, combo bắp nước trực tuyến và khám phá bộ sưu tập quà tặng ưu đãi phiên bản giới hạn chỉ có tại quầy Aura Cinema.
+        </p>
+
+        <div class="hero-actions">
+          <button type="button" class="btn-primary" (click)="scrollToBlock('sec-vouchers')">
+            <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+            <span>Xem phiếu khuyến mãi ({{ vouchers().length }})</span>
+          </button>
+          <button type="button" class="btn-secondary" (click)="scrollToBlock('sec-gifts')">
+            <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
+            <span>Quà ưu đãi kèm phim ({{ giftProducts().length }})</span>
+          </button>
+          <a routerLink="/phim" class="btn-ghost">
+            <span>Đặt vé áp mã ngay</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-pill">
+          <span class="stat-num tabular-nums">{{ activeVoucherCount() }}</span>
+          <span class="stat-lbl">Mã đang mở áp dụng</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-num stat-num--accent tabular-nums">{{ upcomingVoucherCount() }}</span>
+          <span class="stat-lbl">Chương trình sắp diễn ra</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-num stat-num--gold tabular-nums">{{ giftProducts().length }}</span>
+          <span class="stat-lbl">Quà ưu đãi giới hạn</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 1: PHIẾU KHUYẾN MÃI HIỆN CÓ ==================== -->
+    <section id="sec-vouchers" class="content-section">
+      <header class="section-head">
+        <div>
+          <span class="section-kicker">01 / VOUCHER &amp; MÃ GIẢM GIÁ</span>
+          <h2 class="section-title">Phiếu khuyến mãi hiện có</h2>
+          <p class="section-sub">Sao chép mã ưu đãi và áp dụng khi đặt vé hoặc kết hợp cùng bắp nước.</p>
+        </div>
+
+        <!-- Interactive Savings Estimator -->
+        <div class="estimator-strip">
+          <div class="estimator-label">
+            <span class="material-symbols-outlined" aria-hidden="true">calculate</span>
+            <span>Ước tính giảm cho đơn:</span>
+          </div>
+          <div class="estimator-presets">
+            <button
+              type="button"
+              class="est-chip"
+              [class.est-chip--active]="estimateOrder() === 150000"
+              (click)="estimateOrder.set(150000)"
+            >
+              150K
+            </button>
+            <button
+              type="button"
+              class="est-chip"
+              [class.est-chip--active]="estimateOrder() === 250000"
+              (click)="estimateOrder.set(250000)"
+            >
+              250K
+            </button>
+            <button
+              type="button"
+              class="est-chip"
+              [class.est-chip--active]="estimateOrder() === 400000"
+              (click)="estimateOrder.set(400000)"
+            >
+              400K
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="filter-tabs" role="tablist" aria-label="Lọc phiếu khuyến mãi">
+          <button
+            type="button"
+            class="filter-tab"
+            [class.filter-tab--active]="voucherFilter() === 'all'"
+            (click)="voucherFilter.set('all')"
+          >
+            Tất cả ({{ vouchers().length }})
+          </button>
+          <button
+            type="button"
+            class="filter-tab"
+            [class.filter-tab--active]="voucherFilter() === 'active'"
+            (click)="voucherFilter.set('active')"
+          >
+            Đang hoạt động ({{ activeVoucherCount() }})
+          </button>
+          <button
+            type="button"
+            class="filter-tab"
+            [class.filter-tab--active]="voucherFilter() === 'upcoming'"
+            (click)="voucherFilter.set('upcoming')"
+          >
+            Sắp diễn ra ({{ upcomingVoucherCount() }})
+          </button>
+          <button
+            type="button"
+            class="filter-tab"
+            [class.filter-tab--active]="voucherFilter() === 'PERCENT'"
+            (click)="voucherFilter.set('PERCENT')"
+          >
+            Giảm %
+          </button>
+          <button
+            type="button"
+            class="filter-tab"
+            [class.filter-tab--active]="voucherFilter() === 'FIXED'"
+            (click)="voucherFilter.set('FIXED')"
+          >
+            Giảm tiền mặt
+          </button>
+        </div>
+
+        <label class="search-wrap">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input
+            type="search"
+            [ngModel]="voucherSearch()"
+            (ngModelChange)="voucherSearch.set($event)"
+            placeholder="Tìm mã hoặc tên ưu đãi..."
+            aria-label="Tìm kiếm mã khuyến mãi"
+          />
+        </label>
+      </div>
+
+      @if (isLoading()) {
+        <div class="state-card">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <p>Đang tải danh sách phiếu khuyến mãi...</p>
+        </div>
+      } @else if (filteredVouchers().length === 0) {
+        <div class="state-card">
+          <span class="material-symbols-outlined state-icon">local_offer</span>
+          <h3>Chưa có phiếu khuyến mãi phù hợp</h3>
+          <p>Hãy thử chọn bộ lọc khác hoặc quay lại sau để đón các đợt ưu đãi mới từ Aura Cinema.</p>
+        </div>
+      } @else {
+        <div class="voucher-grid">
+          @for (v of filteredVouchers(); track v.khuyenMaiId) {
+            @let est = computeSavings(v);
+            <article
+              class="voucher-card"
+              [class.voucher-card--percent]="v.loaiGiamGia === 'PERCENT'"
+              [class.voucher-card--fixed]="v.loaiGiamGia === 'FIXED'"
+              [class.voucher-card--upcoming]="v.trangThaiHienThi === 'SapDienRa'"
+            >
+              <div class="voucher-top">
+                <div class="voucher-badges">
+                  <span
+                    class="status-pill"
+                    [class.status-pill--active]="v.trangThaiHienThi === 'DangHoatDong'"
+                    [class.status-pill--upcoming]="v.trangThaiHienThi === 'SapDienRa'"
+                  >
+                    {{ v.nhanTrangThai }}
+                  </span>
+                  <span class="countdown-pill tabular-nums">{{ getCountdownLabel(v) }}</span>
+                </div>
+
+                <span class="quota-pill tabular-nums">
+                  {{ v.soLuong === null ? 'Không giới hạn' : 'Còn ' + v.soLuong + ' lượt' }}
+                </span>
+              </div>
+
+              <div class="voucher-body">
+                <div class="voucher-value tabular-nums">{{ formatDiscountBig(v) }}</div>
+                <h3 class="voucher-name">{{ v.tenKhuyenMai }}</h3>
+                <p class="voucher-cond">{{ v.moTaDieuKien }}</p>
+
+                <!-- Live Savings Tag -->
+                <div
+                  class="saving-preview tabular-nums"
+                  [class.saving-preview--ok]="est.eligible"
+                  [class.saving-preview--warn]="!est.eligible"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ est.eligible ? 'savings' : 'info' }}
+                  </span>
+                  @if (est.eligible) {
+                    <span>
+                      Với đơn {{ formatCurrency(estimateOrder()) }}đ: tiết kiệm ngay
+                      <strong>{{ formatCurrency(est.saving) }}đ</strong>
+                    </span>
+                  } @else {
+                    <span>
+                      Đơn {{ formatCurrency(estimateOrder()) }}đ: cần thêm
+                      <strong>{{ formatCurrency(est.missing) }}đ</strong> để áp dụng
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="ticket-cut" aria-hidden="true">
+                <span class="cut-notch cut-notch--left"></span>
+                <span class="cut-line"></span>
+                <span class="cut-notch cut-notch--right"></span>
+              </div>
+
+              <div class="voucher-foot">
+                <div class="code-box">
+                  <span class="code-label">MÃ VOUCHER</span>
+                  <strong class="code-text">{{ v.maKhuyenMai }}</strong>
+                </div>
+
+                <div class="voucher-btns">
+                  <button
+                    type="button"
+                    class="btn-rule"
+                    (click)="selectedVoucher.set(v)"
+                    title="Xem thể lệ chi tiết"
+                  >
+                    Thể lệ
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    [class.btn-copy--done]="copiedCode() === v.maKhuyenMai"
+                    (click)="copyCode(v.maKhuyenMai)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">
+                      {{ copiedCode() === v.maKhuyenMai ? 'check' : 'content_copy' }}
+                    </span>
+                    <span>{{ copiedCode() === v.maKhuyenMai ? 'Đã chép' : 'Lấy mã' }}</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- ==================== SECTION 2: SẢN PHẨM QUÀ ƯU ĐÃI ==================== -->
+    <section id="sec-gifts" class="content-section">
+      <header class="section-head">
+        <div>
+          <span class="section-kicker">02 / QUÀ ƯU ĐÃI &amp; BỘ SƯU TẬP PHIM</span>
+          <h2 class="section-title">Sản phẩm Quà ưu đãi độc quyền</h2>
+          <p class="section-sub">
+            Ly nhân vật, hộp bắp sưu tầm, móc khóa &amp; quà tặng bản giới hạn — chọn thêm trực tiếp ở Bước 3 khi đặt vé.
+          </p>
+        </div>
+
+        <div class="gift-controls">
+          <label class="search-wrap">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input
+              type="search"
+              [ngModel]="giftSearch()"
+              (ngModelChange)="giftSearch.set($event)"
+              placeholder="Tìm quà ưu đãi..."
+              aria-label="Tìm kiếm quà ưu đãi"
+            />
+          </label>
+
+          <select
+            class="sort-select"
+            [ngModel]="giftSort()"
+            (ngModelChange)="giftSort.set($event)"
+            aria-label="Sắp xếp quà ưu đãi"
+          >
+            <option value="featured">Nổi bật nhất</option>
+            <option value="price-asc">Giá thấp → cao</option>
+            <option value="price-desc">Giá cao → thấp</option>
+          </select>
+        </div>
+      </header>
+
+      @if (isLoading()) {
+        <div class="state-card">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <p>Đang tải danh sách quà ưu đãi...</p>
+        </div>
+      } @else if (filteredGifts().length === 0) {
+        <div class="state-card">
+          <span class="material-symbols-outlined state-icon">redeem</span>
+          <h3>Hiện chưa có sản phẩm Quà ưu đãi nào mở bán</h3>
+          <p>
+            Quản trị viên có thể thêm sản phẩm thuộc danh mục <strong>"Quà ưu đãi"</strong> trong trang Quản trị để trưng bày tại đây.
+          </p>
+        </div>
+      } @else {
+        <div class="product-grid">
+          @for (item of filteredGifts(); track item.sanPhamId) {
+            <article class="product-card">
+              <div class="product-thumb" (click)="selectedGift.set(item)">
+                @if (item.hinhAnh) {
+                  <img [src]="item.hinhAnh" [alt]="item.tenSanPham" loading="lazy" />
+                } @else {
+                  <div class="thumb-placeholder">
+                    <span class="material-symbols-outlined">redeem</span>
+                  </div>
+                }
+                <span class="product-tag">QUÀ ƯU ĐÃI</span>
+                @if (item.soLuongTon <= 10 && item.soLuongTon > 0) {
+                  <span class="stock-tag stock-tag--low tabular-nums">Chỉ còn {{ item.soLuongTon }}</span>
+                } @else if (item.soLuongTon <= 0) {
+                  <span class="stock-tag stock-tag--out">Tạm hết hàng</span>
+                }
+              </div>
+
+              <div class="product-info">
+                <h3 class="product-title">{{ item.tenSanPham }}</h3>
+                <p class="product-desc">
+                  {{ item.moTa || 'Quà tặng & vật phẩm ưu đãi phiên bản giới hạn kèm phim tại rạp Aura Cinema.' }}
+                </p>
+
+                <div class="product-meta tabular-nums">
+                  <strong class="product-price">{{ formatCurrency(item.donGia) }}đ</strong>
+                  <span class="product-sold">
+                    <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                    Còn {{ item.soLuongTon }} • {{ item.soLuongDaBan }} đã chọn
+                  </span>
+                </div>
+
+                <div class="product-actions">
+                  <button type="button" class="btn-outline-sm" (click)="selectedGift.set(item)">
+                    Chi tiết
+                  </button>
+                  <a routerLink="/phim" class="btn-primary-sm">
+                    <span>Mua kèm vé</span>
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </main>
+
+  <!-- Modal: Thể lệ Voucher -->
+  @if (selectedVoucher(); as v) {
+    <div class="modal-backdrop" (click)="selectedVoucher.set(null)">
+      <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <div>
+            <span class="modal-kicker">THỂ LỆ ÁP DỤNG MÃ ƯU ĐÃI</span>
+            <h3 class="modal-title">{{ v.tenKhuyenMai }}</h3>
+          </div>
+          <button type="button" class="close-btn" aria-label="Đóng" (click)="selectedVoucher.set(null)">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div class="modal-highlight tabular-nums">
+            <span class="modal-discount">{{ formatDiscountBig(v) }}</span>
+            <span class="modal-code">{{ v.maKhuyenMai }}</span>
+          </div>
+
+          <ul class="rule-list tabular-nums">
+            <li>
+              <span class="material-symbols-outlined">calendar_month</span>
+              <span>Hiệu lực: <strong>{{ formatDateVN(v.ngayBatDau) }}</strong> đến <strong>{{ formatDateVN(v.ngayKetThuc) }}</strong></span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined">shopping_bag</span>
+              <span>{{ v.moTaDieuKien }}</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined">confirmation_number</span>
+              <span>Số lượt còn lại: <strong>{{ v.soLuong === null ? 'Không giới hạn' : v.soLuong + ' lượt' }}</strong></span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined">verified</span>
+              <span>Áp dụng khi đặt vé trực tuyến tại hệ thống Aura Cinema (mỗi đơn dùng tối đa 1 mã).</span>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="modal-foot">
+          <button type="button" class="btn-secondary" (click)="copyCode(v.maKhuyenMai)">
+            <span class="material-symbols-outlined">content_copy</span>
+            <span>Sao chép {{ v.maKhuyenMai }}</span>
+          </button>
+          <a routerLink="/phim" class="btn-primary" (click)="selectedVoucher.set(null)">
+            <span>Chọn phim &amp; Đặt vé</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          </a>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- Modal: Chi tiết Quà ưu đãi -->
+  @if (selectedGift(); as g) {
+    <div class="modal-backdrop" (click)="selectedGift.set(null)">
+      <div class="modal-card modal-card--product" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-head">
+          <div>
+            <span class="modal-kicker">QUÀ ƯU ĐÃI PHIM • AURA CINEMA</span>
+            <h3 class="modal-title">{{ g.tenSanPham }}</h3>
+          </div>
+          <button type="button" class="close-btn" aria-label="Đóng" (click)="selectedGift.set(null)">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+
+        <div class="modal-product-grid">
+          <div class="modal-product-img">
+            @if (g.hinhAnh) {
+              <img [src]="g.hinhAnh" [alt]="g.tenSanPham" />
+            } @else {
+              <div class="thumb-placeholder">
+                <span class="material-symbols-outlined">redeem</span>
+              </div>
+            }
+          </div>
+          <div class="modal-product-info">
+            <div class="modal-price tabular-nums">{{ formatCurrency(g.donGia) }}đ</div>
+            <p class="modal-desc">
+              {{ g.moTa || 'Quà tặng & phụ kiện bản giới hạn theo phim. Nhận trực tiếp tại quầy bắp nước bằng mã QR trên vé điện tử của bạn.' }}
+            </p>
+            <div class="modal-chips tabular-nums">
+              <span>Tồn kho: <strong>{{ g.soLuongTon }}</strong> sản phẩm</span>
+              <span>Đã chọn: <strong>{{ g.soLuongDaBan }}</strong> lượt</span>
+            </div>
+            <p class="modal-tip">
+              <span class="material-symbols-outlined">info</span>
+              <span>Khi đặt vé, bạn chỉ cần chuyển sang <strong>Bước 3 (Bắp nước &amp; Thanh toán)</strong> và chọn tab <strong>Quà ưu đãi</strong> để đặt kèm.</span>
+            </p>
+          </div>
+        </div>
+
+        <footer class="modal-foot">
+          <button type="button" class="btn-secondary" (click)="selectedGift.set(null)">Đóng</button>
+          <a routerLink="/phim" class="btn-primary" (click)="selectedGift.set(null)">
+            <span>Chọn phim để mua kèm</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          </a>
+        </footer>
+      </div>
+    </div>
+  }
+
+  @if (toastMessage()) {
+    <div class="toast-floating" role="status" aria-live="polite">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      <span>{{ toastMessage() }}</span>
+    </div>
+  }
+</div>
