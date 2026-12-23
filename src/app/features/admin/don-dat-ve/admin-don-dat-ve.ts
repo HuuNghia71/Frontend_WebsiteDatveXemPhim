@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AdminDonDatVeItem,
   AdminDonDatVeSummary,
@@ -27,6 +27,8 @@ interface PendingCheckInTarget {
 })
 export class AdminDonDatVe implements OnInit, OnDestroy {
   private readonly donDatVeService = inject(DonDatVeAdminService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   // Core data
   readonly orders = signal<AdminDonDatVeItem[]>([]);
@@ -108,14 +110,18 @@ export class AdminDonDatVe implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.loadOrders();
+    const searchParam = this.route.snapshot.queryParamMap.get('search');
+    if (searchParam) {
+      this.searchQuery.set(searchParam);
+    }
+    this.loadOrders(!!searchParam);
   }
 
   ngOnDestroy(): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 
-  loadOrders(): void {
+  loadOrders(autoOpenSingleMatch = false): void {
     this.isLoading.set(true);
     this.errorMessage.set('');
 
@@ -130,6 +136,8 @@ export class AdminDonDatVe implements OnInit, OnDestroy {
         if (open) {
           const fresh = res.items.find((x) => x.donHangId === open.donHangId);
           if (fresh) this.selectedOrder.set(fresh);
+        } else if (autoOpenSingleMatch && this.filteredOrders().length === 1) {
+          this.openDetailModal(this.filteredOrders()[0]);
         }
       },
       error: (err: HttpErrorResponse) => {
@@ -178,6 +186,13 @@ export class AdminDonDatVe implements OnInit, OnDestroy {
     this.showCancelConfirm.set(false);
     this.pendingCheckIn.set(null);
     this.ageVerified.set(false);
+  }
+
+  openInReconciliation(order: AdminDonDatVeItem): void {
+    this.closeDetailModal();
+    void this.router.navigate(['/admin/thanh-toan'], {
+      queryParams: { search: order.maDonHang },
+    });
   }
 
   // ==================== CHECK-IN & CANCEL CONSTRAINTS ====================

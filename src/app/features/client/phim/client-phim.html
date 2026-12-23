@@ -83,6 +83,55 @@
             </button>
           }
         </div>
+
+        <div class="date-filter-chips" role="group" aria-label="Lọc phim theo ngày có suất chiếu">
+          <span class="genre-label">
+            <span class="material-symbols-outlined date-label-icon" aria-hidden="true">calendar_month</span>
+            <span>Suất chiếu:</span>
+          </span>
+
+          <button
+            type="button"
+            class="date-chip"
+            [class.date-chip--active]="dateFilterMode() === 'all'"
+            (click)="selectDateMode('all')"
+          >
+            Tất cả
+          </button>
+
+          <button
+            type="button"
+            class="date-chip tabular-nums"
+            [class.date-chip--active]="dateFilterMode() === 'today'"
+            (click)="selectDateMode('today')"
+          >
+            Hôm nay ({{ formatShortDate(todayIso) }})
+          </button>
+
+          <button
+            type="button"
+            class="date-chip tabular-nums"
+            [class.date-chip--active]="dateFilterMode() === 'tomorrow'"
+            (click)="selectDateMode('tomorrow')"
+          >
+            Ngày mai ({{ formatShortDate(tomorrowIso) }})
+          </button>
+
+          <label
+            class="date-custom-pill"
+            [class.date-custom-pill--active]="dateFilterMode() === 'custom'"
+            title="Chọn ngày chiếu bất kỳ"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">event</span>
+            <input
+              type="date"
+              aria-label="Chọn ngày có suất chiếu"
+              [min]="todayIso"
+              [ngModel]="customDateValue()"
+              (ngModelChange)="onCustomDateChange($event)"
+            />
+          </label>
+        </div>
       </div>
     </div>
       }
@@ -278,7 +327,13 @@
       <div class="empty-catalog-box">
         <span class="material-symbols-outlined">movie_off</span>
         <h3>Không tìm thấy phim phù hợp</h3>
-        <p>Thử đổi từ khóa tìm kiếm hoặc chọn lại "Tất cả" thể loại.</p>
+        <p>
+          @if (activeFilterDate(); as chosenDate) {
+            Chưa có phim nào còn suất chiếu mở bán vào ngày {{ formatDateVN(chosenDate) }} khớp bộ lọc hiện tại.
+          } @else {
+            Thử đổi từ khóa tìm kiếm hoặc chọn lại "Tất cả" thể loại.
+          }
+        </p>
         <button type="button" class="btn-reset-filter" (click)="resetFilters()">
           Xóa bộ lọc
         </button>
@@ -338,6 +393,15 @@
                   <div class="movie-info">
                     <h4 class="movie-title" (click)="openDetailModal(m)">{{ m.tenPhim }}</h4>
                     <p class="movie-genre">{{ formatGenres(m) }}</p>
+                    @if (activeFilterDate(); as chosenDate) {
+                      <p class="movie-slot-badge tabular-nums">
+                        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                        <span>
+                          {{ getMovieShowtimeCountOnActiveDate(m.phimId) }} suất
+                          {{ dateFilterMode() === 'today' ? 'hôm nay' : dateFilterMode() === 'tomorrow' ? 'ngày mai' : formatShortDate(chosenDate) }}
+                        </span>
+                      </p>
+                    }
                     @if (m.ngonNgu) {
                       <p class="movie-lang">
                         <span class="material-symbols-outlined" aria-hidden="true">translate</span>
@@ -416,6 +480,15 @@
                   <div class="movie-info">
                     <h4 class="movie-title" (click)="openDetailModal(m)">{{ m.tenPhim }}</h4>
                     <p class="movie-genre">{{ formatGenres(m) }}</p>
+                    @if (activeFilterDate(); as chosenDate) {
+                      <p class="movie-slot-badge tabular-nums">
+                        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                        <span>
+                          {{ getMovieShowtimeCountOnActiveDate(m.phimId) }} suất
+                          {{ dateFilterMode() === 'today' ? 'hôm nay' : dateFilterMode() === 'tomorrow' ? 'ngày mai' : formatShortDate(chosenDate) }}
+                        </span>
+                      </p>
+                    }
                     @if (m.ngonNgu) {
                       <p class="movie-lang">
                         <span class="material-symbols-outlined" aria-hidden="true">translate</span>

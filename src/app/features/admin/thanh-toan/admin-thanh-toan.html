@@ -1,0 +1,599 @@
+<div class="payments-page">
+  <!-- Header & Cross-Link to Bookings -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý Thanh toán &amp; Đối soát</h1>
+      <p class="page-subtitle">
+        Tổng hợp dòng tiền theo cổng thanh toán, bảng tính toán doanh thu Vé / Bắp nước và tự động đối soát 3 chiều với Đơn đặt vé.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="secondary-btn" [disabled]="isLoading()" (click)="loadData()">
+        <span class="material-symbols-outlined" [class.spin]="isLoading()" aria-hidden="true">refresh</span>
+        <span>Làm mới</span>
+      </button>
+
+      <button type="button" class="secondary-btn" [disabled]="filteredItems().length === 0" (click)="exportCsv()">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+        <span>Xuất CSV đối soát</span>
+      </button>
+
+      <a routerLink="/admin/don-dat-ve" class="primary-btn">
+        <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+        <span>Quản lý Đơn đặt vé</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- 4 Accounting & Reconciliation KPI Cards -->
+  <section class="kpi-grid" aria-label="Thống kê thanh toán và đối soát">
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng thu thực tế (Thành công)</span>
+      <span class="kpi-value kpi-value--secondary tabular-nums">
+        {{ formatCurrency(liveSummary().tongThuThucTe) }}đ
+      </span>
+      <span class="kpi-sub tabular-nums">
+        Hôm nay: <strong>{{ formatCurrency(liveSummary().doanhThuHomNay) }}đ</strong> ({{ liveSummary().soGiaoDichHomNay }} GD)
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Cơ cấu Vé &amp; Bắp nước</span>
+      <span class="kpi-value kpi-value--primary tabular-nums">
+        {{ formatCurrency(liveSummary().tongTienVeThucThu) }}đ
+      </span>
+      <span class="kpi-sub tabular-nums">
+        Bắp nước: <strong>{{ formatCurrency(liveSummary().tongTienBapNuocThucThu) }}đ</strong>
+        @if (liveSummary().tongTienGiamGia > 0) {
+          <span> • Giảm: -{{ formatCurrency(liveSummary().tongTienGiamGia) }}đ</span>
+        }
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng hoàn tiền (Đơn đã hủy)</span>
+      <span class="kpi-value kpi-value--warning tabular-nums">
+        {{ formatCurrency(liveSummary().tongHoanTien) }}đ
+      </span>
+      <span class="kpi-sub tabular-nums">
+        {{ liveSummary().soGiaoDichHoanTien }} GD hoàn tiền • {{ liveSummary().soGiaoDichThatBai }} thất bại
+      </span>
+    </div>
+
+    <div
+      class="kpi-card"
+      [class.kpi-card--alert]="liveSummary().soGiaoDichLech > 0"
+      [class.kpi-card--clickable]="liveSummary().soGiaoDichLech > 0"
+      (click)="liveSummary().soGiaoDichLech > 0 && onlyDiscrepancies.set(!onlyDiscrepancies())"
+    >
+      <span class="kpi-label">Kết quả đối soát 3 chiều</span>
+      @if (liveSummary().soGiaoDichLech === 0) {
+        <span class="kpi-value kpi-value--secondary">Khớp 100%</span>
+        <span class="kpi-sub tabular-nums">
+          Toàn bộ {{ liveSummary().tongGiaoDich }} GD khớp Đơn &amp; Vé
+        </span>
+      } @else {
+        <span class="kpi-value kpi-value--error tabular-nums">
+          {{ liveSummary().soGiaoDichLech }} GD sai lệch
+        </span>
+        <span class="kpi-sub">Bấm vào đây để lọc ngay các giao dịch lệch</span>
+      }
+    </div>
+  </section>
+
+  <!-- Payment Channel Breakdown Cards -->
+  @if (liveChannels().length > 0) {
+    <section class="channels-section" aria-label="Phân bổ theo cổng thanh toán">
+      <div class="section-mini-head">
+        <span class="section-mini-title">Tính toán theo kênh thanh toán (bấm để lọc nhanh)</span>
+        <span class="section-mini-meta tabular-nums">{{ liveChannels().length }} kênh ghi nhận</span>
+      </div>
+
+      <div class="channels-grid">
+        @for (ch of liveChannels(); track ch.phuongThuc) {
+          @let isActive = activeChannel() === channelKey(ch.phuongThuc);
+          <button
+            type="button"
+            class="channel-card"
+            [class.channel-card--active]="isActive"
+            (click)="toggleChannelCard(ch.phuongThuc)"
+          >
+            <div class="channel-card-top">
+              <span class="channel-badge" [ngClass]="'channel-badge--' + channelKey(ch.phuongThuc)">
+                {{ ch.phuongThuc }}
+              </span>
+              <span class="channel-share tabular-nums">{{ ch.tyTrongPhanTram }}%</span>
+            </div>
+
+            <strong class="channel-amount tabular-nums">{{ formatCurrency(ch.tongThuThanhCong) }}đ</strong>
+
+            <div class="channel-bar" aria-hidden="true">
+              <div class="channel-bar__fill" [style.width.%]="ch.tyTrongPhanTram"></div>
+            </div>
+
+            <div class="channel-card-foot tabular-nums">
+              <span>{{ ch.soGiaoDichThanhCong }} GD thành công</span>
+              @if (ch.soGiaoDichHoanTien > 0) {
+                <span class="channel-refund-tag">Hoàn {{ formatCurrency(ch.tongHoanTien) }}đ</span>
+              }
+            </div>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Filter & Date Range Bar -->
+  <section class="filter-bar" aria-label="Bộ lọc giao dịch thanh toán">
+    <div class="filter-row">
+      <div role="tablist" aria-label="Lọc theo trạng thái giao dịch" class="status-tabs">
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'all'"
+          (click)="activeStatus.set('all')"
+        >
+          Tất cả
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'success'"
+          (click)="activeStatus.set('success')"
+        >
+          Thành công
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'refunded'"
+          (click)="activeStatus.set('refunded')"
+        >
+          Hoàn tiền
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'pending'"
+          (click)="activeStatus.set('pending')"
+        >
+          Chờ xử lý
+        </button>
+        <button
+          type="button"
+          class="status-tab"
+          [class.status-tab--active]="activeStatus() === 'failed'"
+          (click)="activeStatus.set('failed')"
+        >
+          Thất bại
+        </button>
+      </div>
+
+      <label class="search-box">
+        <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+        <input
+          type="search"
+          placeholder="Tìm mã GD, mã đơn (#AURA...), khách, SĐT, phim..."
+          aria-label="Tìm kiếm giao dịch"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </label>
+
+      <select
+        class="filter-select"
+        aria-label="Lọc theo kênh thanh toán"
+        [ngModel]="activeChannel()"
+        (ngModelChange)="activeChannel.set($event)"
+      >
+        <option value="all">Tất cả kênh TT</option>
+        <option value="momo">MoMo</option>
+        <option value="zalopay">ZaloPay</option>
+        <option value="atm">Thẻ nội địa</option>
+        <option value="card">Thẻ quốc tế</option>
+      </select>
+    </div>
+
+    <div class="filter-row filter-row--secondary">
+      <div class="date-range-group">
+        <span class="range-label">Kỳ đối soát:</span>
+        <input
+          type="date"
+          class="date-input"
+          aria-label="Từ ngày"
+          [ngModel]="fromDate()"
+          (ngModelChange)="fromDate.set($event)"
+        />
+        <span class="range-sep">→</span>
+        <input
+          type="date"
+          class="date-input"
+          aria-label="Đến ngày"
+          [ngModel]="toDate()"
+          (ngModelChange)="toDate.set($event)"
+        />
+        <button type="button" class="chip-btn" (click)="applyTodayPreset()">Hôm nay</button>
+        <button type="button" class="chip-btn" (click)="applyLast7DaysPreset()">7 ngày</button>
+      </div>
+
+      <div class="filter-right-tools">
+        <label class="diff-toggle">
+          <input
+            type="checkbox"
+            [checked]="onlyDiscrepancies()"
+            (change)="onlyDiscrepancies.set($any($event.target).checked)"
+          />
+          <span>Chỉ hiện GD lệch</span>
+        </label>
+
+        @if (activeStatus() !== 'all' || activeChannel() !== 'all' || searchQuery() || fromDate() || toDate() || onlyDiscrepancies()) {
+          <button type="button" class="clear-filter-btn" (click)="clearFilters()">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Xóa lọc</span>
+          </button>
+        }
+
+        <span class="table-count-label tabular-nums">
+          Hiển thị {{ filteredItems().length }} giao dịch
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Table / States -->
+  @if (isLoading()) {
+    <section class="state-card">
+      <span class="material-symbols-outlined spin state-icon">progress_activity</span>
+      <p>Đang tổng hợp dữ liệu thanh toán &amp; đối soát 3 chiều...</p>
+    </section>
+  } @else if (errorMessage()) {
+    <section class="state-card state-card--error">
+      <span class="material-symbols-outlined state-icon">error</span>
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="primary-btn" (click)="loadData()">Thử lại</button>
+    </section>
+  } @else if (filteredItems().length === 0) {
+    <section class="state-card">
+      <span class="material-symbols-outlined state-icon">receipt_long</span>
+      <h3>Chưa có giao dịch phù hợp</h3>
+      <p>Thử điều chỉnh khoảng ngày, kênh thanh toán hoặc xóa bộ lọc để xem toàn bộ lịch sử giao dịch.</p>
+    </section>
+  } @else {
+    <section class="table-card" aria-label="Bảng đối soát thanh toán">
+      <table class="payments-table">
+        <thead>
+          <tr>
+            <th>Mã GD &amp; Thời gian</th>
+            <th>Đơn đặt vé liên kết</th>
+            <th>Khách hàng &amp; Phim</th>
+            <th>Kênh TT</th>
+            <th>Tính toán (Vé + Bắp - Giảm)</th>
+            <th class="col-right">Số tiền cổng</th>
+            <th>Trạng thái &amp; Đối soát</th>
+            <th class="col-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of filteredItems(); track item.thanhToanId) {
+            <tr [class.row-mismatch]="item.trangThaiDoiSoat !== 'KHOP'">
+              <td>
+                <div class="cell-stack">
+                  <span class="tx-code tabular-nums">{{ item.maGiaoDich }}</span>
+                  <span class="cell-sub tabular-nums">{{ formatDateTimeVN(item.ngayThanhToan || item.ngayDat) }}</span>
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack cell-stack--start">
+                  <button
+                    type="button"
+                    class="order-link-btn tabular-nums"
+                    title="Mở đơn này bên Quản lý Đơn đặt vé"
+                    (click)="openOrderInBookings(item.maDonHang)"
+                  >
+                    <span>#{{ item.maDonHang }}</span>
+                    <span class="material-symbols-outlined">open_in_new</span>
+                  </button>
+                  <span class="cell-sub">Đơn: {{ orderStatusLabel(item.trangThaiDonHang) }}</span>
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack">
+                  <span class="cell-strong">{{ item.hoTenKhach }} • {{ item.soDienThoai }}</span>
+                  <span class="cell-sub cell-clamp">
+                    {{ item.tenPhim }} ({{ item.danhSachGhe }})
+                  </span>
+                </div>
+              </td>
+
+              <td>
+                <span class="channel-badge" [ngClass]="'channel-badge--' + channelKey(item.phuongThuc)">
+                  {{ item.phuongThuc }}
+                </span>
+              </td>
+
+              <td>
+                <div class="calc-stack tabular-nums">
+                  <span>Vé: <strong>{{ formatCurrency(item.tongTienVe) }}đ</strong> ({{ item.soLuongVe }})</span>
+                  <span class="calc-sub">
+                    Bắp: {{ formatCurrency(item.tongTienSanPham) }}đ
+                    @if (item.tienGiam > 0) {
+                      <span class="calc-discount"> • -{{ formatCurrency(item.tienGiam) }}đ</span>
+                    }
+                  </span>
+                </div>
+              </td>
+
+              <td class="col-right">
+                <div class="cell-stack cell-stack--end tabular-nums">
+                  <strong
+                    class="amount-strong"
+                    [class.amount-strong--refunded]="isRefunded(item.trangThaiGiaoDich)"
+                  >
+                    {{ formatCurrency(item.soTienGiaoDich) }}đ
+                  </strong>
+                  @if (item.chenhLech !== 0) {
+                    <span class="diff-alert">
+                      Lệch {{ item.chenhLech > 0 ? '+' : '' }}{{ formatCurrency(item.chenhLech) }}đ
+                    </span>
+                  }
+                </div>
+              </td>
+
+              <td>
+                <div class="cell-stack cell-stack--start">
+                  <span
+                    class="tx-pill"
+                    [class.tx-pill--success]="isSuccess(item.trangThaiGiaoDich)"
+                    [class.tx-pill--refunded]="isRefunded(item.trangThaiGiaoDich)"
+                    [class.tx-pill--pending]="isPending(item.trangThaiGiaoDich)"
+                    [class.tx-pill--failed]="isFailed(item.trangThaiGiaoDich)"
+                  >
+                    {{ txStatusLabel(item.trangThaiGiaoDich) }}
+                  </span>
+
+                  <span
+                    class="reconcile-pill"
+                    [class.reconcile-pill--ok]="item.trangThaiDoiSoat === 'KHOP'"
+                    [class.reconcile-pill--err]="item.trangThaiDoiSoat !== 'KHOP'"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ item.trangThaiDoiSoat === 'KHOP' ? 'verified' : 'warning' }}
+                    </span>
+                    <span>{{ reconcileLabel(item.trangThaiDoiSoat) }}</span>
+                  </span>
+                </div>
+              </td>
+
+              <td class="col-right">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn-row-outline"
+                    (click)="selectedItem.set(item)"
+                  >
+                    Đối soát
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+
+        <!-- Accounting Totals Footer Row -->
+        <tfoot>
+          <tr class="totals-row tabular-nums">
+            <td colspan="4">
+              <strong>TỔNG CỘNG KỲ ĐANG LỌC ({{ liveSummary().soGiaoDichThanhCong }} GD thành công / {{ liveSummary().tongGiaoDich }} GD)</strong>
+            </td>
+            <td>
+              <div class="calc-stack">
+                <span>Vé: <strong>{{ formatCurrency(liveSummary().tongTienVeThucThu) }}đ</strong></span>
+                <span class="calc-sub">
+                  Bắp: {{ formatCurrency(liveSummary().tongTienBapNuocThucThu) }}đ
+                  @if (liveSummary().tongTienGiamGia > 0) {
+                    <span class="calc-discount"> • -{{ formatCurrency(liveSummary().tongTienGiamGia) }}đ</span>
+                  }
+                </span>
+              </div>
+            </td>
+            <td class="col-right">
+              <div class="cell-stack cell-stack--end">
+                <strong class="total-net-amount">{{ formatCurrency(liveSummary().tongThuThucTe) }}đ</strong>
+                @if (liveSummary().tongHoanTien > 0) {
+                  <span class="calc-sub">Hoàn: {{ formatCurrency(liveSummary().tongHoanTien) }}đ</span>
+                }
+              </div>
+            </td>
+            <td colspan="2" class="col-right">
+              <span
+                class="reconcile-pill"
+                [class.reconcile-pill--ok]="liveSummary().soGiaoDichLech === 0"
+                [class.reconcile-pill--err]="liveSummary().soGiaoDichLech > 0"
+              >
+                <span class="material-symbols-outlined">
+                  {{ liveSummary().soGiaoDichLech === 0 ? 'verified' : 'warning' }}
+                </span>
+                <span>
+                  {{
+                    liveSummary().soGiaoDichLech === 0
+                      ? 'Sổ sách khớp 100%'
+                      : liveSummary().soGiaoDichLech + ' GD cần kiểm tra'
+                  }}
+                </span>
+              </span>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  }
+</div>
+
+<!-- 3-Way Reconciliation & Accounting Detail Modal -->
+@if (selectedItem(); as item) {
+  <div class="modal-backdrop" (click)="selectedItem.set(null)">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reconcile-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">PHIẾU ĐỐI SOÁT &amp; TÍNH TOÁN 3 CHIỀU</span>
+          <h2 id="reconcile-modal-title" class="tabular-nums">{{ item.maGiaoDich }}</h2>
+        </div>
+        <button type="button" class="modal-close-btn" aria-label="Đóng" (click)="selectedItem.set(null)">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <!-- Reconciliation Verdict Banner -->
+        <div
+          class="verdict-banner"
+          [class.verdict-banner--ok]="item.trangThaiDoiSoat === 'KHOP'"
+          [class.verdict-banner--err]="item.trangThaiDoiSoat !== 'KHOP'"
+        >
+          <span class="material-symbols-outlined">
+            {{ item.trangThaiDoiSoat === 'KHOP' ? 'verified' : 'report_problem' }}
+          </span>
+          <div>
+            <strong>
+              {{
+                item.trangThaiDoiSoat === 'KHOP'
+                  ? 'ĐỐI SOÁT KHỚP 100% — KHÔNG CÓ SAI LỆCH'
+                  : 'CẢNH BÁO SAI LỆCH ĐỐI SOÁT (' + reconcileLabel(item.trangThaiDoiSoat) + ')'
+              }}
+            </strong>
+            <span>{{ item.ghiChuDoiSoat }}</span>
+          </div>
+        </div>
+
+        <!-- Side-by-Side Comparison: Payment Gateway vs Booking Order -->
+        <div class="compare-grid">
+          <div class="compare-box">
+            <span class="compare-label">1. Ghi nhận Cổng Thanh Toán</span>
+            <div class="kv-row">
+              <span>Kênh thanh toán</span>
+              <strong>{{ item.phuongThuc }}</strong>
+            </div>
+            <div class="kv-row">
+              <span>Trạng thái GD</span>
+              <strong>{{ txStatusLabel(item.trangThaiGiaoDich) }}</strong>
+            </div>
+            <div class="kv-row">
+              <span>Thời gian</span>
+              <strong class="tabular-nums">{{ formatDateTimeVN(item.ngayThanhToan || item.ngayDat) }}</strong>
+            </div>
+            <div class="kv-row">
+              <span>Số tiền cổng thu</span>
+              <strong class="text-primary tabular-nums">{{ formatCurrency(item.soTienGiaoDich) }}đ</strong>
+            </div>
+          </div>
+
+          <div class="compare-box">
+            <span class="compare-label">2. Ghi nhận Đơn Đặt Vé (#{{ item.maDonHang }})</span>
+            <div class="kv-row">
+              <span>Trạng thái đơn</span>
+              <strong>{{ orderStatusLabel(item.trangThaiDonHang) }}</strong>
+            </div>
+            <div class="kv-row">
+              <span>Khách hàng</span>
+              <strong>{{ item.hoTenKhach }}</strong>
+            </div>
+            <div class="kv-row">
+              <span>Phim &amp; Phòng</span>
+              <strong>{{ item.tenPhim }} ({{ item.tenPhong }})</strong>
+            </div>
+            <div class="kv-row">
+              <span>Ghế ({{ item.soLuongVe }})</span>
+              <strong class="text-secondary">{{ item.danhSachGhe }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Formula Calculation Table -->
+        <div class="formula-card tabular-nums">
+          <span class="compare-label">3. Bảng kiểm toán công thức tính tiền</span>
+
+          <div class="formula-row">
+            <span>(+) Tiền vé trên Đơn hàng ({{ item.soLuongVe }} ghế)</span>
+            <strong>{{ formatCurrency(item.tongTienVe) }}đ</strong>
+          </div>
+          @if (item.tongTienVeTheoVe > 0) {
+            <div class="formula-row formula-row--sub">
+              <span>↳ Đối chiếu tổng thực tế bảng Vé (SUM Ve.GiaVe)</span>
+              <span>{{ formatCurrency(item.tongTienVeTheoVe) }}đ</span>
+            </div>
+          }
+
+          <div class="formula-row">
+            <span>(+) Tiền bắp nước &amp; combo ({{ item.concessionsSummary }})</span>
+            <strong>{{ formatCurrency(item.tongTienSanPham) }}đ</strong>
+          </div>
+          @if (item.tongTienSanPhamTheoChiTiet > 0) {
+            <div class="formula-row formula-row--sub">
+              <span>↳ Đối chiếu bảng ChiTietDonHang</span>
+              <span>{{ formatCurrency(item.tongTienSanPhamTheoChiTiet) }}đ</span>
+            </div>
+          }
+
+          <div class="formula-row">
+            <span>(-) Khuyến mãi / Giảm giá</span>
+            <strong class="calc-discount">-{{ formatCurrency(item.tienGiam) }}đ</strong>
+          </div>
+
+          <div class="formula-divider"></div>
+
+          <div class="formula-row formula-row--total">
+            <span>(=) Tổng tính toán (Vé + Bắp nước - Giảm giá)</span>
+            <strong>{{ formatCurrency(item.tongDonHangTinhToan) }}đ</strong>
+          </div>
+
+          <div class="formula-row formula-row--total">
+            <span>(=) Số tiền giao dịch Cổng thanh toán</span>
+            <strong class="text-primary">{{ formatCurrency(item.soTienGiaoDich) }}đ</strong>
+          </div>
+
+          <div
+            class="formula-row formula-row--diff"
+            [class.formula-row--diff-err]="item.chenhLech !== 0"
+          >
+            <span>Chênh lệch đối soát</span>
+            <strong>
+              {{ item.chenhLech === 0 ? '0đ (Khớp)' : (item.chenhLech > 0 ? '+' : '') + formatCurrency(item.chenhLech) + 'đ' }}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="openOrderInBookings(item.maDonHang)"
+        >
+          <span class="material-symbols-outlined">open_in_new</span>
+          <span>Mở đơn #{{ item.maDonHang }} ở Quản lý Đặt vé</span>
+        </button>
+
+        <button type="button" class="primary-btn" (click)="selectedItem.set(null)">
+          Đóng
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toastMessage()) {
+  <div class="admin-toast" role="status" aria-live="polite">
+    <span class="material-symbols-outlined icon-filled">check_circle</span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+}

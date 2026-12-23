@@ -548,6 +548,15 @@
         }
 
         <div class="modal-footer-actions">
+          <button
+            type="button"
+            class="secondary-btn"
+            (click)="openInReconciliation(order)"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+            <span>Đối soát TT</span>
+          </button>
+
           @if (canCancelOrder(order) && !showCancelConfirm()) {
             <button
               type="button"

@@ -63,8 +63,10 @@ export const routes: Routes = [
       },
       {
         path: 'thanh-toan',
-        component: AdminPlaceholder,
-        data: { title: 'Thanh toán', group: 'Bán vé & Dịch vụ', icon: 'credit_card' },
+        loadComponent: () =>
+          import('./features/admin/thanh-toan/admin-thanh-toan').then(
+            (m) => m.AdminThanhToan
+          ),
       },
       {
         path: 'do-an',

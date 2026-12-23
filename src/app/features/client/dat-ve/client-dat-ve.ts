@@ -350,6 +350,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
           this.errorMessage.set('');
           const rawId = Number(params.get('phimId'));
           const preselectShowtimeId = Number(this.route.snapshot.queryParamMap.get('suatChieuId')) || null;
+          const preselectDate = (this.route.snapshot.queryParamMap.get('ngay') || '').trim() || null;
 
           if (rawId > 0) {
             const cachedMovie = this.bookingCache.getMovie(rawId);
@@ -370,7 +371,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
                 .pipe(
                   catchError(() => of([] as SuatChieuDetail[])),
                   switchMap((showtimes) =>
-                    of({ movie: cachedMovie, showtimes, preselectShowtimeId, fromCache: true })
+                    of({ movie: cachedMovie, showtimes, preselectShowtimeId, preselectDate, fromCache: true })
                   )
                 );
             }
@@ -385,6 +386,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
                 .getAll({ phimId: rawId, trangThai: 'Dang mo ban' })
                 .pipe(catchError(() => of([] as SuatChieuDetail[]))),
               preselectShowtimeId: of(preselectShowtimeId),
+              preselectDate: of(preselectDate),
               fromCache: of(false),
             });
           }
@@ -402,6 +404,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
                   movie: null,
                   showtimes: [] as SuatChieuDetail[],
                   preselectShowtimeId: null,
+                  preselectDate: null,
                   fromCache: false,
                 });
               }
@@ -410,7 +413,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
                 .pipe(
                   catchError(() => of([] as SuatChieuDetail[])),
                   switchMap((showtimes) =>
-                    of({ movie: firstMovie, showtimes, preselectShowtimeId, fromCache: false })
+                    of({ movie: firstMovie, showtimes, preselectShowtimeId, preselectDate, fromCache: false })
                   )
                 );
             })
@@ -418,7 +421,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
         })
       )
       .subscribe({
-        next: ({ movie, showtimes, preselectShowtimeId, fromCache }) => {
+        next: ({ movie, showtimes, preselectShowtimeId, preselectDate, fromCache }) => {
           this.isLoading.set(false);
           this.isLoadingShowtimes.set(false);
           if (!movie) {
@@ -429,7 +432,7 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
           this.bookingCache.setMovie(movie);
           this.movie.set(movie);
           this.allShowtimes.set(showtimes);
-          this.initializeSelection(showtimes, preselectShowtimeId);
+          this.initializeSelection(showtimes, preselectShowtimeId, preselectDate);
           this.sessionAnimKey.update((k) => k + 1);
 
           if (!fromCache) {
@@ -459,7 +462,8 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
 
   private initializeSelection(
     showtimes: SuatChieuDetail[],
-    preselectShowtimeId: number | null
+    preselectShowtimeId: number | null,
+    preselectDate: string | null = null
   ): void {
     const open = [...showtimes]
       .filter((s) => s.trangThai.toLowerCase() === 'dang mo ban')
@@ -478,6 +482,17 @@ export class ClientDatVe implements OnInit, AfterViewInit, OnDestroy {
         this.selectedShowtimeId.set(target.suatChieuId);
         return;
       }
+    }
+
+    // 1b. Honor explicit ?ngay=YYYY-MM-DD from Movies date filter
+    if (preselectDate && /^\d{4}-\d{2}-\d{2}$/.test(preselectDate)) {
+      this.jumpWeekToDate(preselectDate);
+      this.selectedDate.set(preselectDate);
+      const firstOnDate = open.find(
+        (s) => s.thoiGianBatDau.slice(0, 10) === preselectDate && !this.isPastSession(s)
+      );
+      this.selectedShowtimeId.set(firstOnDate?.suatChieuId ?? null);
+      return;
     }
 
     // 2. Otherwise pick today if it has upcoming bookable showtimes, else nearest upcoming date

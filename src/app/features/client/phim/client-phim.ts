@@ -16,9 +16,11 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Phim, PhimSuatChieuTheoNgay } from '../../../core/models/phim.model';
+import { SuatChieuDetail } from '../../../core/models/suat-chieu.model';
 import { TheLoai } from '../../../core/models/the-loai.model';
 import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { PhimService } from '../../../core/services/phim.service';
+import { SuatChieuService } from '../../../core/services/suat-chieu.service';
 import { TheLoaiService } from '../../../core/services/the-loai.service';
 import { ClientTopbar } from '../layout/client-topbar/client-topbar';
 import { MovieDetailModal } from './movie-detail-modal/movie-detail-modal';
@@ -36,6 +38,7 @@ const FALLBACK_BACKDROP =
 })
 export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   private readonly phimService = inject(PhimService);
+  private readonly suatChieuService = inject(SuatChieuService);
   private readonly theLoaiService = inject(TheLoaiService);
   private readonly bookingCache = inject(BookingFlowCacheService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -84,6 +87,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
 
   // Raw data from Backend
   readonly allMovies = signal<Phim[]>([]);
+  readonly openShowtimes = signal<SuatChieuDetail[]>([]);
   readonly genres = signal<TheLoai[]>([]);
   readonly isLoading = signal(true);
   readonly errorMessage = signal('');
@@ -94,9 +98,39 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   readonly stripPage = signal(0);
   readonly stripPageSize = 8;
 
-  // Search & Genre filters
+  // Search, Genre & Showtime Date filters
   readonly selectedGenreId = signal<number | 'all'>('all');
   readonly searchQuery = signal('');
+  readonly todayIso = this.toLocalDateIso(new Date());
+  readonly tomorrowIso = this.toLocalDateIso(this.addDays(new Date(), 1));
+  readonly dateFilterMode = signal<'all' | 'today' | 'tomorrow' | 'custom'>('all');
+  readonly customDateValue = signal('');
+
+  readonly activeFilterDate = computed<string | null>(() => {
+    const mode = this.dateFilterMode();
+    if (mode === 'today') return this.todayIso;
+    if (mode === 'tomorrow') return this.tomorrowIso;
+    if (mode === 'custom') return this.customDateValue().trim() || null;
+    return null;
+  });
+
+  // Map phimId -> số suất chiếu khả dụng (chưa qua giờ) trong ngày đang lọc
+  readonly showtimeCountMapForActiveDate = computed<Map<number, number>>(() => {
+    const targetDate = this.activeFilterDate();
+    const map = new Map<number, number>();
+    if (!targetDate) return map;
+
+    const nowMs = Date.now();
+    for (const sc of this.openShowtimes()) {
+      if (sc.trangThai.toLowerCase() !== 'dang mo ban') continue;
+      if (!sc.thoiGianBatDau || sc.thoiGianBatDau.slice(0, 10) !== targetDate) continue;
+      // Nếu lọc hôm nay (hoặc bất kỳ ngày nào): bỏ các suất đã qua giờ bắt đầu
+      const startMs = new Date(sc.thoiGianBatDau).getTime();
+      if (!Number.isNaN(startMs) && startMs <= nowMs) continue;
+      map.set(sc.phimId, (map.get(sc.phimId) ?? 0) + 1);
+    }
+    return map;
+  });
 
   // Modals
   readonly detailMovie = signal<Phim | null>(null);
@@ -163,6 +197,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
   readonly filteredMovies = computed<Phim[]>(() => {
     const genreId = this.selectedGenreId();
     const q = this.searchQuery().trim().toLowerCase();
+    const targetDate = this.activeFilterDate();
+    const dateCounts = this.showtimeCountMapForActiveDate();
 
     return this.catalogMovies().filter((m) => {
       const matchGenre =
@@ -173,7 +209,8 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
         (m.daoDien && m.daoDien.toLowerCase().includes(q)) ||
         (m.ngonNgu && m.ngonNgu.toLowerCase().includes(q)) ||
         m.theLoais.some((t) => t.tenTheLoai.toLowerCase().includes(q));
-      return matchGenre && matchSearch;
+      const matchDate = !targetDate || (dateCounts.get(m.phimId) ?? 0) > 0;
+      return matchGenre && matchSearch && matchDate;
     });
   });
 
@@ -298,8 +335,11 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     forkJoin({
       moviesPaged: this.phimService.getAll('', null, null, 1, 100).pipe(catchError(() => of(null))),
       genres: this.theLoaiService.getAll().pipe(catchError(() => of([] as TheLoai[]))),
+      showtimes: this.suatChieuService
+        .getAll({ trangThai: 'Dang mo ban' })
+        .pipe(catchError(() => of([] as SuatChieuDetail[]))),
     }).subscribe({
-      next: ({ moviesPaged, genres }) => {
+      next: ({ moviesPaged, genres, showtimes }) => {
         this.isLoading.set(false);
         if (moviesPaged) {
           this.allMovies.set(moviesPaged.items);
@@ -308,6 +348,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
           this.errorMessage.set('Không thể tải danh sách phim từ máy chủ.');
         }
         this.genres.set(genres.filter((g) => g.trangThai));
+        this.openShowtimes.set(showtimes);
       },
       error: () => {
         this.isLoading.set(false);
@@ -405,10 +446,61 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     this.triggerFilterRefresh();
   }
 
+  selectDateMode(mode: 'all' | 'today' | 'tomorrow'): void {
+    if (this.dateFilterMode() === mode) return;
+    this.dateFilterMode.set(mode);
+    if (mode !== 'all') {
+      this.customDateValue.set(mode === 'today' ? this.todayIso : this.tomorrowIso);
+    } else {
+      this.customDateValue.set('');
+    }
+    this.triggerFilterRefresh();
+  }
+
+  onCustomDateChange(isoDate: string): void {
+    const cleaned = (isoDate || '').trim();
+    this.customDateValue.set(cleaned);
+    if (!cleaned) {
+      this.dateFilterMode.set('all');
+    } else if (cleaned === this.todayIso) {
+      this.dateFilterMode.set('today');
+    } else if (cleaned === this.tomorrowIso) {
+      this.dateFilterMode.set('tomorrow');
+    } else {
+      this.dateFilterMode.set('custom');
+    }
+    this.triggerFilterRefresh();
+  }
+
+  getMovieShowtimeCountOnActiveDate(phimId: number): number {
+    return this.showtimeCountMapForActiveDate().get(phimId) ?? 0;
+  }
+
+  formatShortDate(isoDate: string | null): string {
+    if (!isoDate) return '';
+    const parts = isoDate.slice(0, 10).split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}` : isoDate;
+  }
+
   resetFilters(): void {
     this.selectedGenreId.set('all');
     this.searchQuery.set('');
+    this.dateFilterMode.set('all');
+    this.customDateValue.set('');
     this.triggerFilterRefresh();
+  }
+
+  private toLocalDateIso(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  private addDays(date: Date, days: number): Date {
+    const next = new Date(date);
+    next.setDate(next.getDate() + days);
+    return next;
   }
 
   // ==================== DETAIL, TRAILER & BOOKING ====================
@@ -427,7 +519,7 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     this.isLoadingDetailSchedule.set(true);
 
     this.phimService
-      .getSuatChieusByDate(movie.phimId)
+      .getSuatChieusByDate(movie.phimId, this.activeFilterDate() ?? undefined)
       .pipe(catchError(() => of(null)))
       .subscribe((schedule) => {
         this.isLoadingDetailSchedule.set(false);
@@ -496,7 +588,10 @@ export class ClientPhim implements OnInit, AfterViewInit, OnDestroy {
     this.trailerMovie.set(null);
     this.trailerEmbedUrl.set(null);
     this.isTrailerClosing.set(false);
-    void this.router.navigate(['/dat-ve', movie.phimId]);
+    const activeDate = this.activeFilterDate();
+    void this.router.navigate(['/dat-ve', movie.phimId], {
+      queryParams: activeDate ? { ngay: activeDate } : undefined,
+    });
   }
 
   onBookShowtime(payload: { movie: Phim; suatChieuId: number }): void {
