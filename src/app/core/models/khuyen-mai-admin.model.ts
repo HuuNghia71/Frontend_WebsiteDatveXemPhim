@@ -29,6 +29,9 @@ export interface KhuyenMaiAdminItem {
   ngayKetThuc: string;
   soLuong: number | null;
   trangThai: boolean;
+  chiDanhChoThanhVien: boolean;
+  thuApDung: string | null;
+  ngayApDungDacBiet: string | null;
   trangThaiHienThi: KhuyenMaiRuntimeStatus;
   nhanTrangThai: string;
   soLuotDaDung: number;
@@ -54,4 +57,7 @@ export interface CreateUpdateKhuyenMaiPayload {
   ngayKetThuc: string;
   soLuong: number | null;
   trangThai: boolean;
+  chiDanhChoThanhVien: boolean;
+  thuApDung: string | null;
+  ngayApDungDacBiet: string | null;
 }

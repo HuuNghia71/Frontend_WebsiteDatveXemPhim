@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   Combo,
@@ -21,7 +21,7 @@ import { UploadService } from '../../../core/services/upload.service';
 @Component({
   selector: 'app-admin-do-an',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './admin-do-an.html',
   styleUrl: './admin-do-an.scss',
 })
@@ -40,10 +40,12 @@ export class AdminDoAn implements OnInit, OnDestroy {
   readonly errorMessage = signal('');
   readonly busyToggleKey = signal<string | null>(null);
 
-  // Filters
+  // Filters & view options
   readonly activeCategory = signal<ConcessionFilterTab>('all');
   readonly filterStatus = signal<'all' | 'active' | 'inactive'>('all');
   readonly searchQuery = signal('');
+  readonly sortBy = signal<'default' | 'revenue-desc' | 'sold-desc' | 'price-desc' | 'price-asc'>('default');
+  readonly viewMode = signal<'grid' | 'table'>('grid');
 
   // Floating toast
   readonly toastMessage = signal('');
@@ -101,7 +103,9 @@ export class AdminDoAn implements OnInit, OnDestroy {
         originalPrice: null,
         stock: p.soLuongTon,
         trangThai: p.trangThai,
-        soldCount: p.soLuongDaBan,
+        soldCount: p.soLuongDaBan || 0,
+        revenue: Number(p.tongDoanhThu) || 0,
+        orderCount: p.soDonHang || 0,
         productRef: p,
       };
     });
@@ -123,7 +127,9 @@ export class AdminDoAn implements OnInit, OnDestroy {
         originalPrice: c.giaGoc > c.giaCombo ? c.giaGoc : null,
         stock: null,
         trangThai: c.trangThai,
-        soldCount: c.soLuongDaBan,
+        soldCount: c.soLuongDaBan || 0,
+        revenue: Number(c.tongDoanhThu) || 0,
+        orderCount: c.soDonHang || 0,
         comboRef: c,
       };
     });
@@ -135,8 +141,9 @@ export class AdminDoAn implements OnInit, OnDestroy {
     const cat = this.activeCategory();
     const status = this.filterStatus();
     const q = this.searchQuery().trim().toLowerCase();
+    const sort = this.sortBy();
 
-    return this.allDisplayItems().filter((item) => {
+    const filtered = this.allDisplayItems().filter((item) => {
       const matchCat = cat === 'all' || item.categoryCode === cat;
       const matchStatus =
         status === 'all' ||
@@ -149,6 +156,20 @@ export class AdminDoAn implements OnInit, OnDestroy {
         item.categoryLabel.toLowerCase().includes(q);
       return matchCat && matchStatus && matchSearch;
     });
+
+    if (sort === 'revenue-desc') {
+      return [...filtered].sort((a, b) => b.revenue - a.revenue || b.soldCount - a.soldCount);
+    }
+    if (sort === 'sold-desc') {
+      return [...filtered].sort((a, b) => b.soldCount - a.soldCount || b.revenue - a.revenue);
+    }
+    if (sort === 'price-desc') {
+      return [...filtered].sort((a, b) => b.price - a.price);
+    }
+    if (sort === 'price-asc') {
+      return [...filtered].sort((a, b) => a.price - b.price);
+    }
+    return filtered;
   });
 
   readonly kpiTotalCount = computed(() => this.sanPhams().length + this.combos().length);
@@ -159,11 +180,68 @@ export class AdminDoAn implements OnInit, OnDestroy {
   );
   readonly kpiInactiveCount = computed(() => this.kpiTotalCount() - this.kpiActiveCount());
 
-  readonly topCombo = computed<Combo | null>(() => {
-    const list = this.combos();
+  // Revenue & Sales Analytics (Paid Orders)
+  readonly kpiProductRevenue = computed(() =>
+    this.sanPhams().reduce((sum, p) => sum + (Number(p.tongDoanhThu) || 0), 0)
+  );
+  readonly kpiComboRevenue = computed(() =>
+    this.combos().reduce((sum, c) => sum + (Number(c.tongDoanhThu) || 0), 0)
+  );
+  readonly kpiTotalRevenue = computed(() => this.kpiProductRevenue() + this.kpiComboRevenue());
+
+  readonly kpiProductSoldQty = computed(() =>
+    this.sanPhams().reduce((sum, p) => sum + (p.soLuongDaBan || 0), 0)
+  );
+  readonly kpiComboSoldQty = computed(() =>
+    this.combos().reduce((sum, c) => sum + (c.soLuongDaBan || 0), 0)
+  );
+  readonly kpiTotalSoldQty = computed(() => this.kpiProductSoldQty() + this.kpiComboSoldQty());
+
+  readonly filteredTotalSoldQty = computed(() =>
+    this.filteredItems().reduce((sum, x) => sum + x.soldCount, 0)
+  );
+  readonly filteredTotalRevenue = computed(() =>
+    this.filteredItems().reduce((sum, x) => sum + x.revenue, 0)
+  );
+
+  readonly topSellerItem = computed<ConcessionDisplayItem | null>(() => {
+    const list = this.allDisplayItems();
     if (list.length === 0) return null;
-    return [...list].sort((a, b) => b.soLuongDaBan - a.soLuongDaBan || b.comboId - a.comboId)[0];
+    return [...list].sort((a, b) => b.revenue - a.revenue || b.soldCount - a.soldCount)[0];
   });
+
+  readonly categoryRevenueStats = computed(() => {
+    const defs: { code: Exclude<ConcessionFilterTab, 'all'>; label: string; icon: string }[] = [
+      { code: 'Bap', label: 'Bắp rang', icon: 'bakery_dining' },
+      { code: 'Nuoc', label: 'Nước uống', icon: 'local_drink' },
+      { code: 'Do an', label: 'Đồ ăn nhẹ', icon: 'lunch_dining' },
+      { code: 'Qua uu dai', label: 'Quà ưu đãi', icon: 'redeem' },
+      { code: 'Khac', label: 'Khác', icon: 'auto_awesome' },
+      { code: 'Combo', label: 'Combo ưu đãi', icon: 'local_mall' },
+    ];
+    const all = this.allDisplayItems();
+    const totalRev = this.kpiTotalRevenue();
+
+    return defs.map((d) => {
+      const group = all.filter((x) => x.categoryCode === d.code);
+      const revenue = group.reduce((s, x) => s + x.revenue, 0);
+      const soldCount = group.reduce((s, x) => s + x.soldCount, 0);
+      const sharePct = totalRev > 0 ? Math.round((revenue / totalRev) * 1000) / 10 : 0;
+      return {
+        ...d,
+        itemCount: group.length,
+        revenue,
+        soldCount,
+        sharePct,
+      };
+    });
+  });
+
+  revenueSharePercent(revenue: number): number {
+    const total = this.kpiTotalRevenue();
+    if (total <= 0 || revenue <= 0) return 0;
+    return Math.round((revenue / total) * 1000) / 10;
+  }
 
   readonly comboOriginalTotal = computed(() => {
     const qtyMap = this.comboQuantities();

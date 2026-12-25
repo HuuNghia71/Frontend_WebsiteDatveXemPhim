@@ -65,6 +65,19 @@ export class AdminKhuyenMai implements OnInit {
   readonly formKhongGioiHanLuot = signal(false);
   readonly formSoLuong = signal<number | null>(100);
   readonly formTrangThai = signal(true);
+  readonly formChiDanhChoThanhVien = signal(false);
+  readonly formThuApDung = signal<number[]>([]);
+  readonly formNgayApDungDacBiet = signal('');
+
+  readonly weekdayOptions: { value: number; short: string; full: string }[] = [
+    { value: 1, short: 'T2', full: 'Thứ 2' },
+    { value: 2, short: 'T3', full: 'Thứ 3' },
+    { value: 3, short: 'T4', full: 'Thứ 4' },
+    { value: 4, short: 'T5', full: 'Thứ 5' },
+    { value: 5, short: 'T6', full: 'Thứ 6' },
+    { value: 6, short: 'T7', full: 'Thứ 7' },
+    { value: 0, short: 'CN', full: 'Chủ Nhật' },
+  ];
 
   // Live discount simulator in modal
   readonly simulatorOrderAmount = signal<number>(250000);
@@ -206,6 +219,9 @@ export class AdminKhuyenMai implements OnInit {
     this.formKhongGioiHanLuot.set(false);
     this.formSoLuong.set(100);
     this.formTrangThai.set(true);
+    this.formChiDanhChoThanhVien.set(false);
+    this.formThuApDung.set([]);
+    this.formNgayApDungDacBiet.set('');
     this.simulatorOrderAmount.set(250000);
     this.isModalOpen.set(true);
   }
@@ -224,6 +240,9 @@ export class AdminKhuyenMai implements OnInit {
     this.formKhongGioiHanLuot.set(item.soLuong === null);
     this.formSoLuong.set(item.soLuong ?? 100);
     this.formTrangThai.set(item.trangThai);
+    this.formChiDanhChoThanhVien.set(!!item.chiDanhChoThanhVien);
+    this.formThuApDung.set(this.parseWeekdaysString(item.thuApDung));
+    this.formNgayApDungDacBiet.set(item.ngayApDungDacBiet ? item.ngayApDungDacBiet.slice(0, 10) : '');
     this.simulatorOrderAmount.set(Math.max(250000, item.donHangToiThieu || 0));
     this.isModalOpen.set(true);
   }
@@ -249,6 +268,9 @@ export class AdminKhuyenMai implements OnInit {
     this.formKhongGioiHanLuot.set(item.soLuong === null);
     this.formSoLuong.set(item.soLuong && item.soLuong > 0 ? item.soLuong : 100);
     this.formTrangThai.set(true);
+    this.formChiDanhChoThanhVien.set(!!item.chiDanhChoThanhVien);
+    this.formThuApDung.set(this.parseWeekdaysString(item.thuApDung));
+    this.formNgayApDungDacBiet.set('');
     this.simulatorOrderAmount.set(Math.max(250000, item.donHangToiThieu || 0));
     this.isModalOpen.set(true);
   }
@@ -376,6 +398,9 @@ export class AdminKhuyenMai implements OnInit {
       quantity = qVal;
     }
 
+    const selectedDays = this.formThuApDung();
+    const specialDate = this.formNgayApDungDacBiet().trim() || null;
+
     const payload: CreateUpdateKhuyenMaiPayload = {
       maKhuyenMai: code,
       tenKhuyenMai: name,
@@ -387,6 +412,9 @@ export class AdminKhuyenMai implements OnInit {
       ngayKetThuc: this.normalizeDateTimeForApi(endStr),
       soLuong: quantity,
       trangThai: this.formTrangThai(),
+      chiDanhChoThanhVien: this.formChiDanhChoThanhVien(),
+      thuApDung: selectedDays.length > 0 && selectedDays.length < 7 ? selectedDays.join(',') : null,
+      ngayApDungDacBiet: specialDate,
     };
 
     this.isSaving.set(true);
@@ -549,6 +577,42 @@ export class AdminKhuyenMai implements OnInit {
     const total = item.soLuong + item.soLuotDaDung;
     if (total <= 0) return 100;
     return Math.min(100, Math.round((item.soLuotDaDung / total) * 100));
+  }
+
+  toggleWeekday(day: number): void {
+    const current = this.formThuApDung();
+    if (current.includes(day)) {
+      this.formThuApDung.set(current.filter((d) => d !== day));
+    } else {
+      this.formThuApDung.set([...current, day]);
+    }
+  }
+
+  setWeekdayPreset(days: number[]): void {
+    this.formThuApDung.set([...days]);
+  }
+
+  formatWeekdaysCompact(raw: string | null | undefined): string {
+    const nums = this.parseWeekdaysString(raw);
+    if (nums.length === 0) return '';
+    return nums
+      .map((d) => this.weekdayOptions.find((o) => o.value === d)?.short ?? '')
+      .filter(Boolean)
+      .join(', ');
+  }
+
+  formatDateOnly(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const parts = iso.slice(0, 10).split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+  }
+
+  private parseWeekdaysString(raw: string | null | undefined): number[] {
+    if (!raw) return [];
+    return raw
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
   }
 
   private toDateTimeLocalInput(date: Date): string {

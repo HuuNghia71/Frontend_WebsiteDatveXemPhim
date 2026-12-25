@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
+import { GoogleAuthConfig } from '../../../core/models/auth.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { GoogleAuthService } from '../../../core/services/google-auth.service';
 import { PhimService } from '../../../core/services/phim.service';
 
 type AuthPanelMode = 'login' | 'register' | 'forgot';
@@ -41,9 +43,11 @@ const FALLBACK_POSTERS: ReelFrameItem[] = [
 })
 export class ClientAuth implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
+  private readonly googleAuthService = inject(GoogleAuthService);
   private readonly phimService = inject(PhimService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly ngZone = inject(NgZone);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrAGT9lirma2xLlBUlcSVmDHIqtocNI0ScKIL37RrtwdbUkw938SE9SRr8WHfhP8u-mRVvHubaIYuk4ReJkTDibEKCfrnoNmCxT3uvYnzHPm76tt_sgFJGW658YCexNlV3gjk-mRBj6VoRCq_avaZboGecXAELdwlZK19WOkz_xiLrNrsuu9lISHIP_2wS2LDRC0_0LDv7O07owZtB0ieZ45fUhgM-SWBGgPNYcreL8Gijlx1OV3lKNWER4';
@@ -84,6 +88,8 @@ export class ClientAuth implements OnInit, OnDestroy {
 
   // Status
   readonly isSubmitting = signal(false);
+  readonly isGoogleSubmitting = signal(false);
+  readonly googleConfig = signal<GoogleAuthConfig>({ enabled: false, clientId: '' });
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
 
@@ -116,6 +122,17 @@ export class ClientAuth implements OnInit, OnDestroy {
         }
       });
 
+    // Lấy cấu hình Google OAuth từ Backend và tải trước Google Identity Services SDK nếu đã cấu hình
+    this.authService
+      .getGoogleAuthConfig()
+      .pipe(catchError(() => of<GoogleAuthConfig>({ enabled: false, clientId: '' })))
+      .subscribe((cfg) => {
+        this.googleConfig.set(cfg);
+        if (cfg.enabled && cfg.clientId) {
+          void this.googleAuthService.loadScript().catch(() => {});
+        }
+      });
+
     requestAnimationFrame(() => {
       this.pageReady.set(true);
     });
@@ -126,7 +143,7 @@ export class ClientAuth implements OnInit, OnDestroy {
   }
 
   switchPanel(mode: AuthPanelMode): void {
-    if (this.isSubmitting()) return;
+    if (this.isSubmitting() || this.isGoogleSubmitting()) return;
     this.panelMode.set(mode);
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -255,11 +272,64 @@ export class ClientAuth implements OnInit, OnDestroy {
     });
   }
 
-  onGoogleHintClick(): void {
+  async continueWithGoogle(): Promise<void> {
+    if (this.isSubmitting() || this.isGoogleSubmitting()) return;
+
     this.errorMessage.set('');
-    this.successMessage.set(
-      'Đăng nhập Google OAuth chưa bật trên môi trường localhost — bạn hãy đăng ký tài khoản mới chỉ trong 5 giây ở mục "Đăng ký ngay" nhé!'
-    );
+    this.successMessage.set('');
+
+    const cfg = this.googleConfig();
+    if (!cfg.enabled || !cfg.clientId) {
+      this.errorMessage.set(
+        'Chưa cấu hình Google OAuth Client ID. Hãy dán GoogleAuth:ClientId vào file appsettings.json của Backend rồi khởi động lại Backend.'
+      );
+      return;
+    }
+
+    this.isGoogleSubmitting.set(true);
+
+    try {
+      const accessToken = await this.googleAuthService.requestAccessToken(cfg.clientId);
+
+      this.ngZone.run(() => {
+        this.authService.authenticateWithGoogle({ accessToken }).subscribe({
+          next: (res) => {
+            this.isGoogleSubmitting.set(false);
+            const isAdmin = (res.vaiTro || '').toLowerCase() === 'admin';
+            this.successMessage.set(
+              res.isNewAccount
+                ? `Đăng ký bằng Google thành công! Chào mừng ${res.hoTen} gia nhập Aura Cinema!`
+                : isAdmin
+                  ? `Chào mừng Quản trị viên ${res.tenDangNhap}! Đang vào trang quản trị...`
+                  : `Đăng nhập Google thành công! Chào mừng ${res.hoTen} quay trở lại!`
+            );
+
+            this.navTimer = setTimeout(() => {
+              if (isAdmin) {
+                void this.router.navigate(['/admin/dashboard']);
+              } else {
+                void this.router.navigateByUrl(this.returnUrl || '/');
+              }
+            }, 520);
+          },
+          error: (err: HttpErrorResponse) => {
+            this.isGoogleSubmitting.set(false);
+            this.errorMessage.set(
+              this.extractError(err, 'Không thể xác thực tài khoản Google lúc này.')
+            );
+          },
+        });
+      });
+    } catch (err: unknown) {
+      this.ngZone.run(() => {
+        this.isGoogleSubmitting.set(false);
+        const msg = err instanceof Error ? err.message : '';
+        if (msg === 'POPUP_CLOSED') {
+          return;
+        }
+        this.errorMessage.set(msg || 'Không thể kết nối tới Google. Vui lòng thử lại.');
+      });
+    }
   }
 
   private extractError(err: HttpErrorResponse, fallback: string): string {

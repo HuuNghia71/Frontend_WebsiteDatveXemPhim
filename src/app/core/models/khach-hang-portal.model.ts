@@ -86,6 +86,13 @@ export interface KhachHangPromoItem {
   ngayKetThuc: string;
   soLuong: number | null;
   moTaDieuKien: string;
+  chiDanhChoThanhVien: boolean;
+  thuApDung: string | null;
+  nhanThuApDung: string | null;
+  ngayApDungDacBiet: string | null;
+  coTheSaoChep: boolean;
+  loaiKhoa: 'UPCOMING' | 'SPECIAL_DATE' | 'WEEKDAY' | string | null;
+  lyDoKhoa: string | null;
 }
 
 export interface KhachHangOverview {

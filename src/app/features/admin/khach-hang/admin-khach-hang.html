@@ -1,0 +1,660 @@
+<section class="customers-page">
+  <!-- Header -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý Khách hàng</h1>
+      <p class="page-subtitle">
+        Theo dõi thành viên Aura Club, hạng tích điểm (10,000đ = 1 điểm), lịch sử đặt vé và quản lý trạng thái tài khoản.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <a routerLink="/admin/don-dat-ve" class="secondary-btn">
+        <span class="material-symbols-outlined">confirmation_number</span>
+        <span>Đơn đặt vé</span>
+      </a>
+      <button type="button" class="primary-btn" (click)="loadOverview()" [disabled]="isLoading()">
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </header>
+
+  @if (toastMessage()) {
+    <div class="toast-banner" [class.toast-banner--error]="toastTone() === 'error'" role="status">
+      <span class="material-symbols-outlined">
+        {{ toastTone() === 'error' ? 'error' : 'check_circle' }}
+      </span>
+      <span>{{ toastMessage() }}</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- 4 KPI Cards -->
+  <section class="kpi-grid" aria-label="Thống kê khách hàng">
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tổng thành viên</span>
+        <span class="kpi-icon kpi-icon--primary">
+          <span class="material-symbols-outlined">group</span>
+        </span>
+      </div>
+      <strong class="kpi-value tabular-nums">{{ kpi().tongKhachHang }}</strong>
+      <span class="kpi-sub tabular-nums">
+        +{{ kpi().khachMoi30Ngay }} thành viên mới trong 30 ngày
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Trạng thái tài khoản</span>
+        <span class="kpi-icon kpi-icon--secondary">
+          <span class="material-symbols-outlined">verified_user</span>
+        </span>
+      </div>
+      <strong class="kpi-value kpi-value--secondary tabular-nums">{{ kpi().dangHoatDong }}</strong>
+      <span class="kpi-sub tabular-nums">
+        Đang hoạt động • <b class="text-danger">{{ kpi().daKhoa }}</b> tài khoản đã khóa
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tổng chi tiêu thành viên</span>
+        <span class="kpi-icon kpi-icon--primary">
+          <span class="material-symbols-outlined">payments</span>
+        </span>
+      </div>
+      <strong class="kpi-value tabular-nums">{{ formatCurrency(kpi().tongChiTieuThanhVien) }}</strong>
+      <span class="kpi-sub tabular-nums">
+        Trung bình {{ formatCurrency(avgMemberSpend()) }} / thành viên
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Thành viên VIP (Vàng &amp; Kim Cương)</span>
+        <span class="kpi-icon kpi-icon--warning">
+          <span class="material-symbols-outlined">workspace_premium</span>
+        </span>
+      </div>
+      <strong class="kpi-value tabular-nums">{{ kpi().khachVipCount }}</strong>
+      <span class="kpi-sub tabular-nums">
+        {{ kpi().soHangKimCuong }} Kim Cương • {{ kpi().soHangVang }} Vàng • {{ kpi().soHangBac }} Bạc
+      </span>
+    </article>
+  </section>
+
+  <!-- Filter & Search Bar -->
+  <section class="toolbar-card">
+    <div class="tier-tabs" role="tablist" aria-label="Lọc theo hạng thành viên">
+      <button type="button" class="tier-tab" [class.active]="tierFilter() === 'all'" (click)="tierFilter.set('all')">
+        <span>Tất cả</span>
+        <span class="tab-count tabular-nums">{{ items().length }}</span>
+      </button>
+      <button type="button" class="tier-tab" [class.active]="tierFilter() === 'diamond'" (click)="tierFilter.set('diamond')">
+        <span>Kim Cương</span>
+        <span class="tab-count tabular-nums">{{ kpi().soHangKimCuong }}</span>
+      </button>
+      <button type="button" class="tier-tab" [class.active]="tierFilter() === 'gold'" (click)="tierFilter.set('gold')">
+        <span>Hạng Vàng</span>
+        <span class="tab-count tabular-nums">{{ kpi().soHangVang }}</span>
+      </button>
+      <button type="button" class="tier-tab" [class.active]="tierFilter() === 'silver'" (click)="tierFilter.set('silver')">
+        <span>Hạng Bạc</span>
+        <span class="tab-count tabular-nums">{{ kpi().soHangBac }}</span>
+      </button>
+      <button type="button" class="tier-tab" [class.active]="tierFilter() === 'member'" (click)="tierFilter.set('member')">
+        <span>Thành viên</span>
+        <span class="tab-count tabular-nums">{{ kpi().soHangThanhVien }}</span>
+      </button>
+      @if (guestCount() > 0) {
+        <button type="button" class="tier-tab" [class.active]="tierFilter() === 'guest'" (click)="tierFilter.set('guest')">
+          <span>Khách vãng lai</span>
+          <span class="tab-count tabular-nums">{{ guestCount() }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="toolbar-controls">
+      <label class="search-box">
+        <span class="material-symbols-outlined">search</span>
+        <input
+          type="search"
+          placeholder="Tìm #KH..., họ tên, email, SĐT..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </label>
+
+      <select
+        class="filter-select"
+        aria-label="Lọc trạng thái"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+      >
+        <option value="all">Mọi trạng thái</option>
+        <option value="active">Đang hoạt động</option>
+        <option value="locked">Đã khóa</option>
+      </select>
+
+      <select
+        class="filter-select"
+        aria-label="Sắp xếp"
+        [ngModel]="sortBy()"
+        (ngModelChange)="sortBy.set($event)"
+      >
+        <option value="spent-desc">Chi tiêu cao nhất</option>
+        <option value="newest">Mới đăng ký nhất</option>
+        <option value="orders-desc">Đặt vé nhiều nhất</option>
+        <option value="reviews-desc">Đánh giá nhiều nhất</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Customers Table -->
+  <section class="table-card">
+    @if (isLoading()) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <p>Đang tải danh sách khách hàng...</p>
+      </div>
+    } @else if (filteredItems().length === 0) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined">person_search</span>
+        <h3>Không tìm thấy khách hàng phù hợp</h3>
+        <p>Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc hạng thành viên.</p>
+        <button type="button" class="secondary-btn" (click)="resetFilters()">Đặt lại bộ lọc</button>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thành viên</th>
+              <th>Liên hệ</th>
+              <th>Hạng &amp; Điểm</th>
+              <th>Hoạt động</th>
+              <th class="text-right">Tổng chi tiêu</th>
+              <th>Trạng thái</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of filteredItems(); track c.khachHangId) {
+              <tr [class.row-locked]="!c.trangThai" [class.row-guest]="c.laKhachVangLai">
+                <td>
+                  <div class="member-cell">
+                    <div class="avatar-badge" [attr.data-tier]="c.hangCode">
+                      {{ c.laKhachVangLai ? 'VL' : getInitials(c.hoTen) }}
+                    </div>
+                    <div class="member-info">
+                      <div class="member-name-row">
+                        <strong class="member-name">{{ c.hoTen }}</strong>
+                        @if (c.laKhachVangLai) {
+                          <span class="sys-pill">Hệ thống</span>
+                        }
+                      </div>
+                      <span class="member-meta tabular-nums">
+                        <span class="mono">{{ c.maThanhVien }}</span> • &#64;{{ c.tenDangNhap }} • Tham gia {{ formatDate(c.ngayTao) }}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="contact-cell">
+                    <span class="contact-email">{{ c.email }}</span>
+                    <span class="contact-phone tabular-nums">{{ c.soDienThoai || 'Chưa cập nhật SĐT' }}</span>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="tier-cell">
+                    <span class="tier-badge" [attr.data-tier]="c.hangCode">
+                      <span class="material-symbols-outlined">
+                        {{ c.hangCode === 'diamond' ? 'diamond' : c.hangCode === 'gold' ? 'workspace_premium' : c.hangCode === 'guest' ? 'badge' : 'loyalty' }}
+                      </span>
+                      <span>{{ c.hangThanhVien }}</span>
+                    </span>
+                    @if (!c.laKhachVangLai) {
+                      <span class="points-sub tabular-nums">{{ c.diemTichLuy }} điểm</span>
+                    } @else {
+                      <span class="points-sub">Đơn đặt không đăng nhập</span>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <div class="activity-cell tabular-nums">
+                    <span><b>{{ c.soDonThanhCong }}</b> đơn • <b>{{ c.tongSoVe }}</b> vé</span>
+                    <span class="activity-sub">
+                      {{ c.soDanhGia }} đánh giá
+                      @if (c.soVeSapChieu > 0) {
+                        • <b class="text-primary">{{ c.soVeSapChieu }} vé sắp chiếu</b>
+                      }
+                    </span>
+                  </div>
+                </td>
+
+                <td class="text-right tabular-nums">
+                  <strong class="spend-amount">{{ formatCurrency(c.tongChiTieu) }}</strong>
+                  @if (c.lanDatGanNhat) {
+                    <div class="activity-sub">Gần nhất: {{ formatDate(c.lanDatGanNhat) }}</div>
+                  }
+                </td>
+
+                <td>
+                  <span class="status-badge" [class.status-badge--active]="c.trangThai" [class.status-badge--locked]="!c.trangThai">
+                    <span class="dot"></span>
+                    <span>{{ c.trangThai ? 'Hoạt động' : 'Đã khóa' }}</span>
+                  </span>
+                </td>
+
+                <td class="text-right">
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn" title="Xem hồ sơ &amp; lịch sử" (click)="openDetail(c)">
+                      <span class="material-symbols-outlined">visibility</span>
+                    </button>
+                    @if (!c.laKhachVangLai) {
+                      <button type="button" class="icon-btn" title="Sửa thông tin" (click)="openEditModal(c)">
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button type="button" class="icon-btn" title="Đặt lại mật khẩu" (click)="openResetPasswordModal(c)">
+                        <span class="material-symbols-outlined">key</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        [class.icon-btn--danger]="c.trangThai"
+                        [class.icon-btn--success]="!c.trangThai"
+                        [title]="c.trangThai ? 'Khóa tài khoản' : 'Mở khóa tài khoản'"
+                        (click)="openLockConfirm(c)"
+                      >
+                        <span class="material-symbols-outlined">{{ c.trangThai ? 'lock' : 'lock_open' }}</span>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+<!-- ==================== DETAIL SLIDE-OVER DRAWER ==================== -->
+@if (selectedDetail(); as detail) {
+  <div class="drawer-backdrop" (click)="closeDetail()">
+    <aside class="detail-drawer" (click)="$event.stopPropagation()" aria-label="Chi tiết khách hàng">
+      <header class="drawer-header">
+        <div class="drawer-title-group">
+          <div class="avatar-badge avatar-badge--lg" [attr.data-tier]="detail.hangCode">
+            {{ detail.laKhachVangLai ? 'VL' : getInitials(detail.hoTen) }}
+          </div>
+          <div>
+            <div class="member-name-row">
+              <h2>{{ detail.hoTen }}</h2>
+              <span class="tier-badge" [attr.data-tier]="detail.hangCode">{{ detail.hangThanhVien }}</span>
+            </div>
+            <p class="member-meta tabular-nums">
+              <span class="mono">{{ detail.maThanhVien }}</span> • {{ detail.email }}
+            </p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeDetail()" aria-label="Đóng">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="drawer-body">
+        <!-- Quick Stats -->
+        <div class="drawer-stats tabular-nums">
+          <div class="mini-stat">
+            <span>Tổng chi tiêu</span>
+            <strong>{{ formatCurrency(detail.tongChiTieu) }}</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Điểm tích lũy</span>
+            <strong>{{ detail.diemTichLuy }} điểm</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Đơn / Vé</span>
+            <strong>{{ detail.soDonThanhCong }} đơn • {{ detail.tongSoVe }} vé</strong>
+          </div>
+        </div>
+
+        <!-- Profile Grid -->
+        <div class="profile-grid">
+          <div class="info-item">
+            <span class="info-k">Tên đăng nhập</span>
+            <span class="info-v mono">{{ detail.tenDangNhap }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-k">Số điện thoại</span>
+            <span class="info-v tabular-nums">{{ detail.soDienThoai || '—' }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-k">Ngày sinh</span>
+            <span class="info-v tabular-nums">{{ formatDate(detail.ngaySinh) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-k">Giới tính</span>
+            <span class="info-v">{{ detail.gioiTinh || '—' }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-k">Trạng thái</span>
+            <span class="status-badge" [class.status-badge--active]="detail.trangThai" [class.status-badge--locked]="!detail.trangThai">
+              <span class="dot"></span>
+              <span>{{ detail.trangThai ? 'Hoạt động' : 'Đã khóa' }}</span>
+            </span>
+          </div>
+          <div class="info-item">
+            <span class="info-k">Ngày đăng ký</span>
+            <span class="info-v tabular-nums">{{ formatDateTime(detail.ngayTao) }}</span>
+          </div>
+          <div class="info-item info-item--full">
+            <span class="info-k">Địa chỉ</span>
+            <span class="info-v">{{ detail.diaChi || 'Chưa cập nhật' }}</span>
+          </div>
+        </div>
+
+        <!-- Drawer Tabs -->
+        <div class="drawer-tabs">
+          <button type="button" class="drawer-tab" [class.active]="drawerTab() === 'orders'" (click)="drawerTab.set('orders')">
+            Lịch sử đặt vé ({{ detail.donHangs.length }})
+          </button>
+          <button type="button" class="drawer-tab" [class.active]="drawerTab() === 'reviews'" (click)="drawerTab.set('reviews')">
+            Đánh giá phim ({{ detail.danhGias.length }})
+          </button>
+        </div>
+
+        @if (isLoadingDetail()) {
+          <div class="drawer-loading">
+            <span class="material-symbols-outlined spin">progress_activity</span>
+            <span>Đang tải dữ liệu chi tiết...</span>
+          </div>
+        } @else if (drawerTab() === 'orders') {
+          @if (detail.donHangs.length === 0) {
+            <p class="drawer-empty">Khách hàng chưa có đơn đặt vé hoàn tất nào.</p>
+          } @else {
+            <div class="history-list">
+              @for (o of detail.donHangs; track o.donHangId) {
+                <article class="history-item">
+                  <div class="history-top">
+                    <span class="mono order-code">{{ o.maDonHang }}</span>
+                    <span
+                      class="order-pill"
+                      [class.order-pill--paid]="o.trangThai === 'Da thanh toan'"
+                      [class.order-pill--cancel]="o.trangThai !== 'Da thanh toan'"
+                    >
+                      {{ getOrderStatusLabel(o.trangThai) }}
+                    </span>
+                  </div>
+                  <strong class="history-movie">{{ o.tenPhim }}</strong>
+                  <div class="history-meta tabular-nums">
+                    <span>{{ o.tenPhong }} • {{ formatDateTime(o.thoiGianBatDau) }}</span>
+                    <span>Ghế: <b>{{ o.danhSachGhe.join(', ') }}</b></span>
+                  </div>
+                  <div class="history-bottom tabular-nums">
+                    <span>{{ o.phuongThucThanhToan }} • {{ formatDateTime(o.ngayDat) }}</span>
+                    <strong>{{ formatCurrency(o.tongThanhToan) }}</strong>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        } @else {
+          @if (detail.danhGias.length === 0) {
+            <p class="drawer-empty">Khách hàng chưa gửi đánh giá phim nào.</p>
+          } @else {
+            <div class="history-list">
+              @for (r of detail.danhGias; track r.danhGiaId) {
+                <article class="history-item">
+                  <div class="history-top">
+                    <strong class="history-movie">{{ r.tenPhim }}</strong>
+                    <span class="star-inline">
+                      @for (filled of getStarsArray(r.soSao); track $index) {
+                        <span class="material-symbols-outlined" [class.filled]="filled === 1">star</span>
+                      }
+                    </span>
+                  </div>
+                  <p class="review-quote">{{ r.noiDung || 'Không có nhận xét chi tiết.' }}</p>
+                  <div class="history-bottom tabular-nums">
+                    <span>{{ formatDateTime(r.ngayDanhGia) }}</span>
+                    <span class="order-pill" [class.order-pill--paid]="r.trangThai" [class.order-pill--cancel]="!r.trangThai">
+                      {{ r.trangThai ? 'Hiển thị' : 'Đã ẩn' }}
+                    </span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      @if (!detail.laKhachVangLai) {
+        <footer class="drawer-footer">
+          <button type="button" class="secondary-btn" (click)="openEditModal(detail)">
+            <span class="material-symbols-outlined">edit</span>
+            <span>Sửa hồ sơ</span>
+          </button>
+          <button type="button" class="secondary-btn" (click)="openResetPasswordModal(detail)">
+            <span class="material-symbols-outlined">key</span>
+            <span>Đặt lại MK</span>
+          </button>
+          <button
+            type="button"
+            [class]="detail.trangThai ? 'danger-btn' : 'primary-btn'"
+            (click)="openLockConfirm(detail)"
+          >
+            <span class="material-symbols-outlined">{{ detail.trangThai ? 'lock' : 'lock_open' }}</span>
+            <span>{{ detail.trangThai ? 'Khóa tài khoản' : 'Mở khóa' }}</span>
+          </button>
+        </footer>
+      }
+    </aside>
+  </div>
+}
+
+<!-- ==================== EDIT PROFILE MODAL ==================== -->
+@if (editingCustomer(); as target) {
+  <div class="modal-backdrop" (click)="closeEditModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <h3>Chỉnh sửa hồ sơ khách hàng</h3>
+          <p class="modal-sub">{{ target.maThanhVien }} • {{ target.email }}</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeEditModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <form class="modal-body" (ngSubmit)="submitEdit()">
+        @if (editFormError()) {
+          <div class="error-banner">{{ editFormError() }}</div>
+        }
+
+        <div class="form-field">
+          <label for="kh-hoten">Họ và tên *</label>
+          <input
+            id="kh-hoten"
+            type="text"
+            required
+            [ngModel]="formHoTen()"
+            (ngModelChange)="formHoTen.set($event)"
+            name="hoTen"
+          />
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="kh-sdt">Số điện thoại</label>
+            <input
+              id="kh-sdt"
+              type="tel"
+              placeholder="0909..."
+              [ngModel]="formSoDienThoai()"
+              (ngModelChange)="formSoDienThoai.set($event)"
+              name="soDienThoai"
+            />
+          </div>
+          <div class="form-field">
+            <label for="kh-dob">Ngày sinh</label>
+            <input
+              id="kh-dob"
+              type="date"
+              [ngModel]="formNgaySinh()"
+              (ngModelChange)="formNgaySinh.set($event)"
+              name="ngaySinh"
+            />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="kh-gender">Giới tính</label>
+          <select
+            id="kh-gender"
+            [ngModel]="formGioiTinh()"
+            (ngModelChange)="formGioiTinh.set($event)"
+            name="gioiTinh"
+          >
+            <option value="">Chưa chọn</option>
+            <option value="Nam">Nam</option>
+            <option value="Nữ">Nữ</option>
+            <option value="Khác">Khác</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="kh-address">Địa chỉ</label>
+          <input
+            id="kh-address"
+            type="text"
+            placeholder="Nhập địa chỉ..."
+            [ngModel]="formDiaChi()"
+            (ngModelChange)="formDiaChi.set($event)"
+            name="diaChi"
+          />
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeEditModal()" [disabled]="isSavingEdit()">Hủy</button>
+          <button type="submit" class="primary-btn" [disabled]="isSavingEdit()">
+            <span>{{ isSavingEdit() ? 'Đang lưu...' : 'Lưu thay đổi' }}</span>
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ==================== LOCK / UNLOCK CONFIRM MODAL ==================== -->
+@if (lockTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeLockConfirm()">
+    <div class="modal-card modal-card--sm" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h3>{{ target.trangThai ? 'Xác nhận khóa tài khoản' : 'Mở khóa tài khoản' }}</h3>
+        <button type="button" class="icon-btn" (click)="closeLockConfirm()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p class="confirm-text">
+          @if (target.trangThai) {
+            Bạn có chắc muốn khóa tài khoản của <strong>{{ target.hoTen }}</strong> ({{ target.email }})?
+            Khách hàng sẽ không thể đăng nhập cho đến khi được mở khóa lại.
+          } @else {
+            Bạn có chắc muốn mở khóa tài khoản của <strong>{{ target.hoTen }}</strong> ({{ target.email }})?
+          }
+        </p>
+        @if (target.trangThai && target.soVeSapChieu > 0) {
+          <div class="warn-box">
+            <span class="material-symbols-outlined">warning</span>
+            <span>Lưu ý: Khách hàng này đang có <b>{{ target.soVeSapChieu }} vé sắp chiếu</b> đã thanh toán. Các vé này vẫn giữ hiệu lực khi soát tại quầy.</span>
+          </div>
+        }
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="secondary-btn" (click)="closeLockConfirm()" [disabled]="isTogglingLock()">Hủy</button>
+        <button
+          type="button"
+          [class]="target.trangThai ? 'danger-btn' : 'primary-btn'"
+          (click)="confirmToggleLock()"
+          [disabled]="isTogglingLock()"
+        >
+          <span>{{ isTogglingLock() ? 'Đang xử lý...' : (target.trangThai ? 'Khóa tài khoản' : 'Mở khóa') }}</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- ==================== RESET PASSWORD MODAL ==================== -->
+@if (resetTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeResetPasswordModal()">
+    <div class="modal-card modal-card--sm" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <h3>Đặt lại mật khẩu</h3>
+          <p class="modal-sub">{{ target.hoTen }} • {{ target.email }}</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeResetPasswordModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <form class="modal-body" (ngSubmit)="submitResetPassword()">
+        @if (resetFormError()) {
+          <div class="error-banner">{{ resetFormError() }}</div>
+        }
+
+        <div class="form-field">
+          <label for="reset-pass">Mật khẩu mới *</label>
+          <div class="pass-wrap">
+            <input
+              id="reset-pass"
+              [type]="showNewPassword() ? 'text' : 'password'"
+              placeholder="Tối thiểu 6 ký tự"
+              [ngModel]="newPassword()"
+              (ngModelChange)="newPassword.set($event)"
+              name="newPassword"
+              required
+            />
+            <button type="button" class="pass-toggle" (click)="showNewPassword.set(!showNewPassword())">
+              <span class="material-symbols-outlined">{{ showNewPassword() ? 'visibility_off' : 'visibility' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="reset-pass-confirm">Xác nhận mật khẩu mới *</label>
+          <input
+            id="reset-pass-confirm"
+            [type]="showNewPassword() ? 'text' : 'password'"
+            placeholder="Nhập lại mật khẩu mới"
+            [ngModel]="confirmPassword()"
+            (ngModelChange)="confirmPassword.set($event)"
+            name="confirmPassword"
+            required
+          />
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="secondary-btn" (click)="closeResetPasswordModal()" [disabled]="isResettingPassword()">Hủy</button>
+          <button type="submit" class="primary-btn" [disabled]="isResettingPassword()">
+            <span>{{ isResettingPassword() ? 'Đang cập nhật...' : 'Đặt lại mật khẩu' }}</span>
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}

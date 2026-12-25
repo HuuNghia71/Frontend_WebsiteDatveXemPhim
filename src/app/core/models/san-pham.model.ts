@@ -11,6 +11,8 @@ export interface SanPham {
   soLuongTon: number;
   trangThai: boolean;
   soLuongDaBan: number;
+  tongDoanhThu: number;
+  soDonHang: number;
   soComboSuDung: number;
 }
 
@@ -42,6 +44,8 @@ export interface Combo {
   giaGoc: number;
   trangThai: boolean;
   soLuongDaBan: number;
+  tongDoanhThu: number;
+  soDonHang: number;
   chiTietCombos: ComboThanhPhan[];
 }
 
@@ -73,6 +77,8 @@ export interface ConcessionDisplayItem {
   stock: number | null;
   trangThai: boolean;
   soldCount: number;
+  revenue: number;
+  orderCount: number;
   productRef?: SanPham;
   comboRef?: Combo;
 }

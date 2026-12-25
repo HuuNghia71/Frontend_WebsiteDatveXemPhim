@@ -31,7 +31,7 @@
         <div class="hero-actions">
           <button type="button" class="btn-primary" (click)="scrollToBlock('sec-vouchers')">
             <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
-            <span>Xem phiếu khuyến mãi ({{ vouchers().length }})</span>
+            <span>Phiếu khuyến mãi ({{ vouchers().length }})</span>
           </button>
           <button type="button" class="btn-secondary" (click)="scrollToBlock('sec-gifts')">
             <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
@@ -46,15 +46,15 @@
 
       <div class="hero-stats">
         <div class="stat-pill">
-          <span class="stat-num tabular-nums">{{ activeVoucherCount() }}</span>
-          <span class="stat-lbl">Mã đang mở áp dụng</span>
+          <span class="stat-num tabular-nums">{{ copyableVoucherCount() }}</span>
+          <span class="stat-lbl">Mã có thể sao chép ngay</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-num stat-num--accent tabular-nums">{{ upcomingVoucherCount() }}</span>
-          <span class="stat-lbl">Chương trình sắp diễn ra</span>
+          <span class="stat-num stat-num--gold tabular-nums">{{ lockedVoucherCount() }}</span>
+          <span class="stat-lbl">Mã cần đăng nhập / đúng ngày</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-num stat-num--gold tabular-nums">{{ giftProducts().length }}</span>
+          <span class="stat-num stat-num--accent tabular-nums">{{ giftProducts().length }}</span>
           <span class="stat-lbl">Quà ưu đãi giới hạn</span>
         </div>
       </div>
@@ -66,7 +66,23 @@
         <div>
           <span class="section-kicker">01 / VOUCHER &amp; MÃ GIẢM GIÁ</span>
           <h2 class="section-title">Phiếu khuyến mãi hiện có</h2>
-          <p class="section-sub">Sao chép mã ưu đãi và áp dụng khi đặt vé hoặc kết hợp cùng bắp nước.</p>
+          <div class="context-line tabular-nums">
+            <span class="ctx-chip">
+              <span class="material-symbols-outlined" aria-hidden="true">today</span>
+              Hôm nay: <strong>{{ todayContextLabel() }}</strong>
+            </span>
+            @if (isClientLoggedIn()) {
+              <span class="ctx-chip ctx-chip--ok">
+                <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+                Đã đăng nhập thành viên (đã mở mã đặc quyền)
+              </span>
+            } @else {
+              <button type="button" class="ctx-chip ctx-chip--login" (click)="goToLoginToUnlock()">
+                <span class="material-symbols-outlined" aria-hidden="true">lock_person</span>
+                Chưa đăng nhập • Bấm để mở khóa mã thành viên
+              </button>
+            }
+          </div>
         </div>
 
         <!-- Interactive Savings Estimator -->
@@ -117,19 +133,19 @@
           </button>
           <button
             type="button"
-            class="filter-tab"
-            [class.filter-tab--active]="voucherFilter() === 'active'"
-            (click)="voucherFilter.set('active')"
+            class="filter-tab filter-tab--ok"
+            [class.filter-tab--active]="voucherFilter() === 'copyable'"
+            (click)="voucherFilter.set('copyable')"
           >
-            Đang hoạt động ({{ activeVoucherCount() }})
+            Có thể sao chép ({{ copyableVoucherCount() }})
           </button>
           <button
             type="button"
-            class="filter-tab"
-            [class.filter-tab--active]="voucherFilter() === 'upcoming'"
-            (click)="voucherFilter.set('upcoming')"
+            class="filter-tab filter-tab--lock"
+            [class.filter-tab--active]="voucherFilter() === 'locked'"
+            (click)="voucherFilter.set('locked')"
           >
-            Sắp diễn ra ({{ upcomingVoucherCount() }})
+            Chưa đủ điều kiện ({{ lockedVoucherCount() }})
           </button>
           <button
             type="button"
@@ -176,26 +192,39 @@
         <div class="voucher-grid">
           @for (v of filteredVouchers(); track v.khuyenMaiId) {
             @let est = computeSavings(v);
+            @let copySt = evaluateCopyStatus(v);
             <article
               class="voucher-card"
-              [class.voucher-card--percent]="v.loaiGiamGia === 'PERCENT'"
-              [class.voucher-card--fixed]="v.loaiGiamGia === 'FIXED'"
-              [class.voucher-card--upcoming]="v.trangThaiHienThi === 'SapDienRa'"
+              [class.voucher-card--percent]="copySt.canCopy && v.loaiGiamGia === 'PERCENT'"
+              [class.voucher-card--fixed]="copySt.canCopy && v.loaiGiamGia === 'FIXED'"
+              [class.voucher-card--locked]="!copySt.canCopy"
+              [class.voucher-card--login-lock]="copySt.lockType === 'LOGIN_REQUIRED'"
             >
+              <!-- Eligibility Header Strip -->
               <div class="voucher-top">
                 <div class="voucher-badges">
-                  <span
-                    class="status-pill"
-                    [class.status-pill--active]="v.trangThaiHienThi === 'DangHoatDong'"
-                    [class.status-pill--upcoming]="v.trangThaiHienThi === 'SapDienRa'"
-                  >
-                    {{ v.nhanTrangThai }}
-                  </span>
+                  @if (copySt.canCopy) {
+                    <span class="copy-state-pill copy-state-pill--open">
+                      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                      <span>Có thể sao chép</span>
+                    </span>
+                  } @else {
+                    <span
+                      class="copy-state-pill"
+                      [class.copy-state-pill--login]="copySt.lockType === 'LOGIN_REQUIRED'"
+                      [class.copy-state-pill--locked]="copySt.lockType !== 'LOGIN_REQUIRED'"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">
+                        {{ copySt.lockType === 'LOGIN_REQUIRED' ? 'lock_person' : 'lock_clock' }}
+                      </span>
+                      <span>{{ copySt.badgeLabel }}</span>
+                    </span>
+                  }
                   <span class="countdown-pill tabular-nums">{{ getCountdownLabel(v) }}</span>
                 </div>
 
                 <span class="quota-pill tabular-nums">
-                  {{ v.soLuong === null ? 'Không giới hạn' : 'Còn ' + v.soLuong + ' lượt' }}
+                  {{ v.soLuong === null ? '∞ lượt' : 'Còn ' + v.soLuong }}
                 </span>
               </div>
 
@@ -204,27 +233,63 @@
                 <h3 class="voucher-name">{{ v.tenKhuyenMai }}</h3>
                 <p class="voucher-cond">{{ v.moTaDieuKien }}</p>
 
-                <!-- Live Savings Tag -->
-                <div
-                  class="saving-preview tabular-nums"
-                  [class.saving-preview--ok]="est.eligible"
-                  [class.saving-preview--warn]="!est.eligible"
-                >
-                  <span class="material-symbols-outlined" aria-hidden="true">
-                    {{ est.eligible ? 'savings' : 'info' }}
-                  </span>
-                  @if (est.eligible) {
-                    <span>
-                      Với đơn {{ formatCurrency(estimateOrder()) }}đ: tiết kiệm ngay
-                      <strong>{{ formatCurrency(est.saving) }}đ</strong>
+                <!-- Constraint Rule Tags -->
+                @if (v.chiDanhChoThanhVien || v.nhanThuApDung || v.ngayApDungDacBiet) {
+                  <div class="constraint-tags">
+                    @if (v.chiDanhChoThanhVien) {
+                      <span class="c-tag c-tag--member">
+                        <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                        <span>Chỉ thành viên</span>
+                      </span>
+                    }
+                    @if (v.nhanThuApDung) {
+                      <span class="c-tag c-tag--day">
+                        <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+                        <span>Áp dụng: {{ v.nhanThuApDung }}</span>
+                      </span>
+                    }
+                    @if (v.ngayApDungDacBiet) {
+                      <span class="c-tag c-tag--special tabular-nums">
+                        <span class="material-symbols-outlined" aria-hidden="true">event</span>
+                        <span>Đúng ngày {{ formatDateVN(v.ngayApDungDacBiet) }}</span>
+                      </span>
+                    }
+                  </div>
+                }
+
+                <!-- Lock Reason Banner OR Live Savings Preview -->
+                @if (!copySt.canCopy) {
+                  <div
+                    class="lock-reason-box"
+                    [class.lock-reason-box--login]="copySt.lockType === 'LOGIN_REQUIRED'"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">
+                      {{ copySt.lockType === 'LOGIN_REQUIRED' ? 'vpn_key' : 'event_busy' }}
                     </span>
-                  } @else {
-                    <span>
-                      Đơn {{ formatCurrency(estimateOrder()) }}đ: cần thêm
-                      <strong>{{ formatCurrency(est.missing) }}đ</strong> để áp dụng
+                    <span>{{ copySt.reason }}</span>
+                  </div>
+                } @else {
+                  <div
+                    class="saving-preview tabular-nums"
+                    [class.saving-preview--ok]="est.eligible"
+                    [class.saving-preview--warn]="!est.eligible"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">
+                      {{ est.eligible ? 'savings' : 'info' }}
                     </span>
-                  }
-                </div>
+                    @if (est.eligible) {
+                      <span>
+                        Đơn {{ formatCurrency(estimateOrder()) }}đ: tiết kiệm ngay
+                        <strong>{{ formatCurrency(est.saving) }}đ</strong>
+                      </span>
+                    } @else {
+                      <span>
+                        Đơn {{ formatCurrency(estimateOrder()) }}đ: cần thêm
+                        <strong>{{ formatCurrency(est.missing) }}đ</strong> để áp dụng
+                      </span>
+                    }
+                  </div>
+                }
               </div>
 
               <div class="ticket-cut" aria-hidden="true">
@@ -235,8 +300,15 @@
 
               <div class="voucher-foot">
                 <div class="code-box">
-                  <span class="code-label">MÃ VOUCHER</span>
-                  <strong class="code-text">{{ v.maKhuyenMai }}</strong>
+                  <span class="code-label">
+                    {{ copySt.canCopy ? 'MÃ VOUCHER' : 'MÃ ĐANG BỊ KHÓA' }}
+                  </span>
+                  <strong class="code-text" [class.code-text--masked]="!copySt.canCopy">
+                    @if (!copySt.canCopy) {
+                      <span class="material-symbols-outlined code-lock-ic" aria-hidden="true">lock</span>
+                    }
+                    {{ v.maKhuyenMai }}
+                  </strong>
                 </div>
 
                 <div class="voucher-btns">
@@ -248,17 +320,30 @@
                   >
                     Thể lệ
                   </button>
-                  <button
-                    type="button"
-                    class="btn-copy"
-                    [class.btn-copy--done]="copiedCode() === v.maKhuyenMai"
-                    (click)="copyCode(v.maKhuyenMai)"
-                  >
-                    <span class="material-symbols-outlined" aria-hidden="true">
-                      {{ copiedCode() === v.maKhuyenMai ? 'check' : 'content_copy' }}
-                    </span>
-                    <span>{{ copiedCode() === v.maKhuyenMai ? 'Đã chép' : 'Lấy mã' }}</span>
-                  </button>
+
+                  @if (copySt.canCopy) {
+                    <button
+                      type="button"
+                      class="btn-copy"
+                      [class.btn-copy--done]="copiedCode() === v.maKhuyenMai"
+                      (click)="copyCode(v)"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">
+                        {{ copiedCode() === v.maKhuyenMai ? 'check' : 'content_copy' }}
+                      </span>
+                      <span>{{ copiedCode() === v.maKhuyenMai ? 'Đã chép' : 'Lấy mã' }}</span>
+                    </button>
+                  } @else if (copySt.lockType === 'LOGIN_REQUIRED') {
+                    <button type="button" class="btn-unlock-login" (click)="goToLoginToUnlock()">
+                      <span class="material-symbols-outlined" aria-hidden="true">login</span>
+                      <span>Đăng nhập</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="btn-locked" disabled [title]="copySt.reason || 'Chưa đủ điều kiện'">
+                      <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                      <span>Đã khóa</span>
+                    </button>
+                  }
                 </div>
               </div>
             </article>
@@ -369,6 +454,7 @@
 
   <!-- Modal: Thể lệ Voucher -->
   @if (selectedVoucher(); as v) {
+    @let modalCopySt = evaluateCopyStatus(v);
     <div class="modal-backdrop" (click)="selectedVoucher.set(null)">
       <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
         <header class="modal-head">
@@ -387,6 +473,16 @@
             <span class="modal-code">{{ v.maKhuyenMai }}</span>
           </div>
 
+          @if (!modalCopySt.canCopy) {
+            <div
+              class="lock-reason-box"
+              [class.lock-reason-box--login]="modalCopySt.lockType === 'LOGIN_REQUIRED'"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+              <span>{{ modalCopySt.reason }}</span>
+            </div>
+          }
+
           <ul class="rule-list tabular-nums">
             <li>
               <span class="material-symbols-outlined">calendar_month</span>
@@ -396,22 +492,48 @@
               <span class="material-symbols-outlined">shopping_bag</span>
               <span>{{ v.moTaDieuKien }}</span>
             </li>
+            @if (v.chiDanhChoThanhVien) {
+              <li>
+                <span class="material-symbols-outlined">workspace_premium</span>
+                <span>Đối tượng: <strong>Chỉ dành cho thành viên Aura Cinema đã đăng nhập</strong>.</span>
+              </li>
+            }
+            @if (v.nhanThuApDung) {
+              <li>
+                <span class="material-symbols-outlined">calendar_today</span>
+                <span>Ngày trong tuần mở nhận mã: <strong>{{ v.nhanThuApDung }}</strong>.</span>
+              </li>
+            }
+            @if (v.ngayApDungDacBiet) {
+              <li>
+                <span class="material-symbols-outlined">event</span>
+                <span>Ngày sự kiện áp dụng duy nhất: <strong>{{ formatDateVN(v.ngayApDungDacBiet) }}</strong>.</span>
+              </li>
+            }
             <li>
               <span class="material-symbols-outlined">confirmation_number</span>
               <span>Số lượt còn lại: <strong>{{ v.soLuong === null ? 'Không giới hạn' : v.soLuong + ' lượt' }}</strong></span>
-            </li>
-            <li>
-              <span class="material-symbols-outlined">verified</span>
-              <span>Áp dụng khi đặt vé trực tuyến tại hệ thống Aura Cinema (mỗi đơn dùng tối đa 1 mã).</span>
             </li>
           </ul>
         </div>
 
         <footer class="modal-foot">
-          <button type="button" class="btn-secondary" (click)="copyCode(v.maKhuyenMai)">
-            <span class="material-symbols-outlined">content_copy</span>
-            <span>Sao chép {{ v.maKhuyenMai }}</span>
-          </button>
+          @if (modalCopySt.canCopy) {
+            <button type="button" class="btn-secondary" (click)="copyCode(v)">
+              <span class="material-symbols-outlined">content_copy</span>
+              <span>Sao chép {{ v.maKhuyenMai }}</span>
+            </button>
+          } @else if (modalCopySt.lockType === 'LOGIN_REQUIRED') {
+            <button type="button" class="btn-secondary" (click)="goToLoginToUnlock()">
+              <span class="material-symbols-outlined">login</span>
+              <span>Đăng nhập để mở khóa mã</span>
+            </button>
+          } @else {
+            <button type="button" class="btn-secondary" disabled>
+              <span class="material-symbols-outlined">lock</span>
+              <span>{{ modalCopySt.badgeLabel }}</span>
+            </button>
+          }
           <a routerLink="/phim" class="btn-primary" (click)="selectedVoucher.set(null)">
             <span>Chọn phim &amp; Đặt vé</span>
             <span class="material-symbols-outlined">arrow_forward</span>
@@ -473,8 +595,15 @@
   }
 
   @if (toastMessage()) {
-    <div class="toast-floating" role="status" aria-live="polite">
-      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+    <div
+      class="toast-floating"
+      [class.toast-floating--warn]="toastType() === 'warn'"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">
+        {{ toastType() === 'warn' ? 'lock' : 'check_circle' }}
+      </span>
       <span>{{ toastMessage() }}</span>
     </div>
   }

@@ -9,6 +9,10 @@
     </div>
 
     <div class="header-actions">
+      <a routerLink="/admin/thanh-toan" class="secondary-btn">
+        <span class="material-symbols-outlined">receipt_long</span>
+        <span>Đối soát Thanh toán</span>
+      </a>
       <button type="button" class="outline-primary-btn" (click)="openCreateComboModal()">
         <span class="material-symbols-outlined">local_mall</span>
         <span>Tạo combo sản phẩm</span>
@@ -27,45 +31,45 @@
     </div>
   }
 
-  <!-- 3 KPI Summary Cards -->
-  <section class="kpi-grid" aria-label="Thống kê quầy bắp nước">
+  <!-- 4 Revenue & Sales KPI Summary Cards -->
+  <section class="kpi-grid kpi-grid--4" aria-label="Thống kê doanh thu và doanh số quầy">
     <article class="kpi-card">
       <div class="kpi-content">
-        <span class="kpi-label">Tổng sản phẩm &amp; Combo</span>
-        <strong class="kpi-value tabular-nums">{{ kpiTotalCount() }}</strong>
+        <span class="kpi-label">Tổng doanh thu (Đã thanh toán)</span>
+        <strong class="kpi-value kpi-value--secondary tabular-nums">{{ formatCurrency(kpiTotalRevenue()) }}</strong>
         <span class="kpi-sub tabular-nums">
-          {{ sanPhams().length }} món lẻ • {{ combos().length }} combo ưu đãi
-        </span>
-      </div>
-      <div class="kpi-icon kpi-icon--primary">
-        <span class="material-symbols-outlined">fastfood</span>
-      </div>
-    </article>
-
-    <article class="kpi-card">
-      <div class="kpi-content">
-        <span class="kpi-label">Đang mở bán tại quầy</span>
-        <strong class="kpi-value kpi-value--secondary tabular-nums">{{ kpiActiveCount() }}</strong>
-        <span class="kpi-sub tabular-nums">
-          {{ kpiInactiveCount() }} sản phẩm tạm hết hàng
+          Món lẻ: <strong>{{ formatCurrency(kpiProductRevenue()) }}</strong> • Combo: <strong>{{ formatCurrency(kpiComboRevenue()) }}</strong>
         </span>
       </div>
       <div class="kpi-icon kpi-icon--secondary">
-        <span class="material-symbols-outlined">storefront</span>
+        <span class="material-symbols-outlined">payments</span>
       </div>
     </article>
 
     <article class="kpi-card">
       <div class="kpi-content">
-        <span class="kpi-label">Combo nổi bật nhất</span>
-        <strong class="kpi-value kpi-value--primary kpi-value--text">
-          {{ topCombo()?.tenCombo || 'Chưa có combo' }}
+        <span class="kpi-label">Tổng doanh số (Sản lượng bán)</span>
+        <strong class="kpi-value kpi-value--primary tabular-nums">{{ formatNumberWithComma(kpiTotalSoldQty()) }} phần</strong>
+        <span class="kpi-sub tabular-nums">
+          {{ formatNumberWithComma(kpiProductSoldQty()) }} món lẻ • {{ formatNumberWithComma(kpiComboSoldQty()) }} combo
+        </span>
+      </div>
+      <div class="kpi-icon kpi-icon--primary">
+        <span class="material-symbols-outlined">shopping_bag</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-content">
+        <span class="kpi-label">Bán chạy nhất (theo doanh thu)</span>
+        <strong class="kpi-value kpi-value--text" [title]="topSellerItem()?.name || ''">
+          {{ topSellerItem()?.name || 'Chưa có dữ liệu' }}
         </strong>
         <span class="kpi-sub tabular-nums">
-          @if (topCombo(); as best) {
-            {{ best.soLuongDaBan }} phần đã bán • {{ formatCurrency(best.giaCombo) }}
+          @if (topSellerItem(); as best) {
+            <strong>{{ formatCurrency(best.revenue) }}</strong> • {{ best.soldCount }} đã bán ({{ best.orderCount }} đơn)
           } @else {
-            Tạo combo để tăng doanh thu quầy bắp nước
+            Chưa phát sinh đơn thanh toán
           }
         </span>
       </div>
@@ -73,6 +77,55 @@
         <span class="material-symbols-outlined">trending_up</span>
       </div>
     </article>
+
+    <article class="kpi-card">
+      <div class="kpi-content">
+        <span class="kpi-label">Đang mở bán tại quầy</span>
+        <strong class="kpi-value tabular-nums">{{ kpiActiveCount() }} / {{ kpiTotalCount() }}</strong>
+        <span class="kpi-sub tabular-nums">
+          {{ sanPhams().length }} sản phẩm • {{ combos().length }} combo ({{ kpiInactiveCount() }} tạm hết)
+        </span>
+      </div>
+      <div class="kpi-icon kpi-icon--secondary">
+        <span class="material-symbols-outlined">storefront</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Category Revenue & Sales Breakdown Strip -->
+  <section class="cat-rev-strip" aria-label="Phân bổ doanh thu và doanh số theo danh mục">
+    <div class="cat-rev-head">
+      <span class="cat-rev-title">Doanh thu &amp; Doanh số theo từng danh mục (bấm để lọc nhanh)</span>
+      <span class="cat-rev-meta tabular-nums">
+        Đang xem: <strong>{{ formatNumberWithComma(filteredTotalSoldQty()) }} phần</strong> •
+        <strong>{{ formatCurrency(filteredTotalRevenue()) }}</strong>
+      </span>
+    </div>
+    <div class="cat-rev-grid">
+      @for (cs of categoryRevenueStats(); track cs.code) {
+        <button
+          type="button"
+          class="cat-rev-card"
+          [class.cat-rev-card--active]="activeCategory() === cs.code"
+          (click)="selectCategory(activeCategory() === cs.code ? 'all' : cs.code)"
+        >
+          <div class="cat-rev-top">
+            <span class="cat-rev-name">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ cs.icon }}</span>
+              <span>{{ cs.label }}</span>
+            </span>
+            <span class="cat-rev-share tabular-nums">{{ cs.sharePct }}%</span>
+          </div>
+          <strong class="cat-rev-money tabular-nums">{{ formatCurrency(cs.revenue) }}</strong>
+          <div class="cat-rev-bar" aria-hidden="true">
+            <div class="cat-rev-bar-fill" [style.width.%]="cs.sharePct"></div>
+          </div>
+          <span class="cat-rev-sub tabular-nums">
+            {{ formatNumberWithComma(cs.soldCount) }} đã bán • {{ cs.itemCount }} món
+          </span>
+        </button>
+      }
+    </div>
   </section>
 
   <!-- Category Filter Bar -->
@@ -172,6 +225,40 @@
         <option value="active">Đang bán</option>
         <option value="inactive">Tạm hết</option>
       </select>
+
+      <select
+        class="filter-select"
+        [ngModel]="sortBy()"
+        (ngModelChange)="sortBy.set($event)"
+        aria-label="Sắp xếp sản phẩm"
+      >
+        <option value="default">Mặc định</option>
+        <option value="revenue-desc">Doanh thu cao nhất</option>
+        <option value="sold-desc">Doanh số (bán chạy nhất)</option>
+        <option value="price-desc">Giá cao → thấp</option>
+        <option value="price-asc">Giá thấp → cao</option>
+      </select>
+
+      <div class="view-toggle" role="group" aria-label="Chế độ hiển thị">
+        <button
+          type="button"
+          class="view-btn"
+          [class.view-btn--active]="viewMode() === 'grid'"
+          title="Dạng thẻ trực quan"
+          (click)="viewMode.set('grid')"
+        >
+          <span class="material-symbols-outlined">grid_view</span>
+        </button>
+        <button
+          type="button"
+          class="view-btn"
+          [class.view-btn--active]="viewMode() === 'table'"
+          title="Bảng kê doanh thu & doanh số"
+          (click)="viewMode.set('table')"
+        >
+          <span class="material-symbols-outlined">table_rows</span>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -201,6 +288,106 @@
         </button>
       </div>
     </div>
+  } @else if (viewMode() === 'table') {
+    <!-- Revenue & Sales Accounting Table -->
+    <section class="rev-table-card" aria-label="Bảng kê doanh thu và doanh số sản phẩm">
+      <div class="rev-table-scroll">
+        <table class="rev-table">
+          <thead>
+            <tr>
+              <th>Sản phẩm / Combo</th>
+              <th>Danh mục</th>
+              <th class="text-right">Giá bán</th>
+              <th class="text-right">Tồn kho</th>
+              <th class="text-right">Số đơn</th>
+              <th class="text-right">Doanh số (SL bán)</th>
+              <th class="text-right">Doanh thu thực</th>
+              <th class="text-right">Tỷ trọng</th>
+              <th>Trạng thái</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredItems(); track item.key) {
+              <tr [class.rev-row--inactive]="!item.trangThai">
+                <td>
+                  <div class="rev-item-cell">
+                    @if (item.image) {
+                      <img [src]="item.image" [alt]="item.name" class="rev-thumb" loading="lazy" />
+                    } @else {
+                      <div class="rev-thumb rev-thumb--placeholder">
+                        <span class="material-symbols-outlined">
+                          {{ item.kind === 'combo' ? 'local_mall' : item.categoryCode === 'Qua uu dai' ? 'redeem' : 'fastfood' }}
+                        </span>
+                      </div>
+                    }
+                    <div class="rev-item-info">
+                      <strong>{{ item.name }}</strong>
+                      <span>{{ item.description }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="table-cat-pill" [class.table-cat-pill--combo]="item.kind === 'combo'">
+                    {{ item.categoryLabel }}
+                  </span>
+                </td>
+                <td class="text-right tabular-nums">{{ formatCurrency(item.price) }}</td>
+                <td class="text-right tabular-nums">
+                  {{ item.stock !== null ? formatNumberWithComma(item.stock) : 'Theo thành phần' }}
+                </td>
+                <td class="text-right tabular-nums">{{ formatNumberWithComma(item.orderCount) }}</td>
+                <td class="text-right tabular-nums">
+                  <strong class="rev-sold-strong">{{ formatNumberWithComma(item.soldCount) }}</strong>
+                </td>
+                <td class="text-right tabular-nums">
+                  <strong class="rev-money-strong">{{ formatCurrency(item.revenue) }}</strong>
+                </td>
+                <td class="text-right tabular-nums">{{ revenueSharePercent(item.revenue) }}%</td>
+                <td>
+                  <button
+                    type="button"
+                    class="table-status-btn"
+                    [class.table-status-btn--active]="item.trangThai"
+                    [disabled]="busyToggleKey() === item.key"
+                    (click)="toggleItemStatus(item)"
+                  >
+                    {{ item.trangThai ? 'Đang bán' : 'Tạm hết' }}
+                  </button>
+                </td>
+                <td class="text-right">
+                  <div class="table-actions">
+                    <button type="button" class="table-icon-btn" title="Chỉnh sửa" (click)="openEditItem(item)">
+                      <span class="material-symbols-outlined">edit</span>
+                    </button>
+                    <button type="button" class="table-icon-btn table-icon-btn--danger" title="Xóa" (click)="openDeleteModal(item)">
+                      <span class="material-symbols-outlined">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="rev-total-row tabular-nums">
+              <td colspan="5">
+                <strong>Tổng cộng ({{ filteredItems().length }} mục đang lọc)</strong>
+              </td>
+              <td class="text-right">
+                <strong>{{ formatNumberWithComma(filteredTotalSoldQty()) }} phần</strong>
+              </td>
+              <td class="text-right">
+                <strong class="rev-money-strong">{{ formatCurrency(filteredTotalRevenue()) }}</strong>
+              </td>
+              <td class="text-right">
+                <strong>{{ revenueSharePercent(filteredTotalRevenue()) }}%</strong>
+              </td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
   } @else {
     <section class="products-grid" aria-label="Danh sách sản phẩm và combo">
       @for (item of filteredItems(); track item.key) {
@@ -268,7 +455,24 @@
                     <span class="price-original">{{ formatCurrency(item.originalPrice) }}</span>
                   }
                 </div>
-                <span class="sold-text">{{ item.soldCount }} đã bán</span>
+                <span class="share-pill" title="Tỷ trọng doanh thu quầy">
+                  {{ revenueSharePercent(item.revenue) }}% DT
+                </span>
+              </div>
+
+              <!-- Sales & Revenue Box on Card -->
+              <div class="card-sales-box tabular-nums">
+                <div class="sales-metric">
+                  <span class="sales-label">Doanh số</span>
+                  <strong class="sales-val">
+                    {{ formatNumberWithComma(item.soldCount) }} đã bán
+                    <em>({{ item.orderCount }} đơn)</em>
+                  </strong>
+                </div>
+                <div class="sales-metric sales-metric--right">
+                  <span class="sales-label">Doanh thu</span>
+                  <strong class="sales-val sales-val--rev">{{ formatCurrency(item.revenue) }}</strong>
+                </div>
               </div>
             </div>
           </div>

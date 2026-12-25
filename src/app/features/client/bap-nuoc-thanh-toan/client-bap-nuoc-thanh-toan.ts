@@ -15,6 +15,11 @@ import {
 import { BookingReceipt, InitPaymentResponse } from '../../../core/models/thanh-toan.model';
 import { BookingFlowCacheService } from '../../../core/services/booking-flow-cache.service';
 import { GiuGheService } from '../../../core/services/giu-ghe.service';
+import {
+  KhuyenMaiPublicItem,
+  KhuyenMaiPublicService,
+  ValidatedPromoResult,
+} from '../../../core/services/khuyen-mai-public.service';
 import { PhimService } from '../../../core/services/phim.service';
 import { PhongChieuService } from '../../../core/services/phong-chieu.service';
 import { SanPhamService } from '../../../core/services/san-pham.service';
@@ -203,6 +208,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
   private readonly bookingCache = inject(BookingFlowCacheService);
   private readonly giuGheService = inject(GiuGheService);
   private readonly thanhToanService = inject(ThanhToanService);
+  private readonly promoPublicService = inject(KhuyenMaiPublicService);
 
   readonly logoUrl =
     'https://lh3.googleusercontent.com/aida/ALJJyrDa1rwcvcDtShZ8-e8Hw-qgG3V8xMWlmMjQVmYcZ3CuqaGe3jqIX_690xvcpvPYd2feuOCqHvCE_OBclL9zrQWw7mv7j6PbdCnVA51x9lFZ3OfJkA_eBJmdkDz4guPS2OPznZHPu5UTUwiqswBgZPyvgYXtcazUb13uMlfGOrUDJ7Lb41PPjupKnmS5qmy-kj8p_vt0KciM8dZii7Gx1qE0a1PCeiwWZc6Xo7Toh55QOTDi24yP2uYCTYQ';
@@ -266,6 +272,14 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
       this.paymentMethods.find((m) => m.code === this.selectedPaymentMethod()) ??
       this.paymentMethods[0]
   );
+
+  // Promo code (Mã giảm giá)
+  readonly promoInput = signal('');
+  readonly appliedPromo = signal<ValidatedPromoResult | null>(null);
+  readonly promoError = signal('');
+  readonly isCheckingPromo = signal(false);
+  readonly availablePromos = signal<KhuyenMaiPublicItem[]>([]);
+  readonly showPromoPicker = signal(false);
 
   // Toast
   readonly toastMessage = signal('');
@@ -334,7 +348,46 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
     this.concessions().reduce((sum, c) => sum + c.qty * c.price, 0)
   );
 
-  readonly grandTotal = computed<number>(() => this.ticketSubtotal() + this.concessionSubtotal());
+  readonly subtotalBeforeDiscount = computed<number>(
+    () => this.ticketSubtotal() + this.concessionSubtotal()
+  );
+
+  readonly discountAmount = computed<number>(() => {
+    const promo = this.appliedPromo();
+    if (!promo) return 0;
+    const subtotal = this.subtotalBeforeDiscount();
+    if (subtotal <= 0 || subtotal < promo.donHangToiThieu) return 0;
+
+    let disc = 0;
+    if (promo.loaiGiamGia === 'PERCENT') {
+      disc = Math.round((subtotal * Math.min(promo.giaTriGiam, 100)) / 100);
+      if (promo.giamToiDa && promo.giamToiDa > 0 && disc > promo.giamToiDa) {
+        disc = promo.giamToiDa;
+      }
+    } else {
+      disc = promo.giaTriGiam;
+    }
+    return Math.min(disc, subtotal);
+  });
+
+  readonly promoMinOrderWarning = computed<string>(() => {
+    const promo = this.appliedPromo();
+    if (!promo) return '';
+    const subtotal = this.subtotalBeforeDiscount();
+    if (subtotal < promo.donHangToiThieu) {
+      const missing = promo.donHangToiThieu - subtotal;
+      return `Mã ${promo.maKhuyenMai} cần đơn tối thiểu ${this.formatCurrency(promo.donHangToiThieu)}đ (thêm ${this.formatCurrency(missing)}đ).`;
+    }
+    return '';
+  });
+
+  readonly grandTotal = computed<number>(() =>
+    Math.max(0, this.subtotalBeforeDiscount() - this.discountAmount())
+  );
+
+  readonly eligibleQuickPromos = computed<KhuyenMaiPublicItem[]>(() =>
+    this.availablePromos().filter((p) => p.coTheSaoChep)
+  );
 
   readonly availableCategories = computed<{ code: SnackCategoryFilter; label: string; count: number }[]>(() => {
     const all = this.concessions();
@@ -560,6 +613,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
           }
 
           requestAnimationFrame(() => this.pageReady.set(true));
+          this.loadQuickPromos();
         },
         error: () => {
           this.isLoading.set(false);
@@ -778,6 +832,78 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
     this.selectedPaymentMethod.set(code);
   }
 
+  // ==================== PROMO CODE ACTIONS ====================
+
+  private loadQuickPromos(): void {
+    this.promoPublicService
+      .getPublicPromotions()
+      .pipe(catchError(() => of([] as KhuyenMaiPublicItem[])))
+      .subscribe((list) => this.availablePromos.set(list));
+  }
+
+  onPromoInputChange(raw: string): void {
+    this.promoInput.set((raw || '').toUpperCase().replace(/\s+/g, ''));
+    if (this.promoError()) this.promoError.set('');
+  }
+
+  togglePromoPicker(): void {
+    this.showPromoPicker.update((open) => !open);
+  }
+
+  applyPromoCode(codeOverride?: string): void {
+    if (this.isCheckingPromo()) return;
+    const code = (codeOverride ?? this.promoInput()).trim().toUpperCase();
+    if (!code) {
+      this.promoError.set('Vui lòng nhập mã giảm giá.');
+      return;
+    }
+
+    const subtotal = this.subtotalBeforeDiscount();
+    if (subtotal <= 0) {
+      this.promoError.set('Chưa có ghế nào được chọn để áp dụng mã.');
+      return;
+    }
+
+    this.promoInput.set(code);
+    this.promoError.set('');
+    this.isCheckingPromo.set(true);
+
+    this.promoPublicService.validatePromo(code, subtotal).subscribe({
+      next: (res) => {
+        this.isCheckingPromo.set(false);
+        this.appliedPromo.set(res);
+        this.showPromoPicker.set(false);
+        this.totalPulseKey.update((k) => k + 1);
+        this.showToast(`Áp dụng mã ${res.maKhuyenMai} thành công — giảm ${this.formatCurrency(res.tienGiam)}đ!`);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isCheckingPromo.set(false);
+        const msg =
+          typeof err?.error === 'object' && err?.error?.message
+            ? String(err.error.message)
+            : 'Mã giảm giá không hợp lệ hoặc chưa đủ điều kiện áp dụng.';
+        this.promoError.set(msg);
+      },
+    });
+  }
+
+  removeAppliedPromo(): void {
+    const old = this.appliedPromo();
+    this.appliedPromo.set(null);
+    this.promoInput.set('');
+    this.promoError.set('');
+    this.totalPulseKey.update((k) => k + 1);
+    if (old) {
+      this.showToast(`Đã gỡ mã giảm giá ${old.maKhuyenMai}.`);
+    }
+  }
+
+  formatQuickPromoTag(p: KhuyenMaiPublicItem): string {
+    return p.loaiGiamGia === 'PERCENT'
+      ? `-${Math.round(p.giaTriGiam)}%`
+      : `-${this.formatCurrency(p.giaTriGiam)}đ`;
+  }
+
   submitCheckoutPayment(): void {
     if (this.isProcessingPayment()) return;
 
@@ -822,6 +948,9 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
         soLuong: c.qty,
       }));
 
+    const appliedCode =
+      this.discountAmount() > 0 ? this.appliedPromo()?.maKhuyenMai ?? null : null;
+
     this.thanhToanService
       .initPayment({
         donHangId,
@@ -830,6 +959,7 @@ export class ClientBapNuocThanhToan implements OnInit, OnDestroy {
         emailNguoiNhan: email || 'guest@auracinema.local',
         phuongThuc: this.selectedPaymentMethod(),
         useMoMoSandbox: this.selectedPaymentMethod() === 'momo' && this.useMoMoSandbox(),
+        maKhuyenMai: appliedCode,
         concessions: realConcessions,
       })
       .subscribe({

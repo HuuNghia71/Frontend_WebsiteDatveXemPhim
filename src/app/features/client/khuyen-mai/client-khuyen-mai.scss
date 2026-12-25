@@ -272,6 +272,46 @@
   margin-top: 4px;
 }
 
+.context-line {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background-color: #161a1e;
+  border: 1px solid rgba(67, 70, 85, 0.75);
+  color: #c4c5d7;
+  font-size: 12px;
+
+  .material-symbols-outlined { font-size: 15px; color: #b7c4ff; }
+  strong { color: #ffffff; }
+
+  &--ok {
+    background-color: rgba(107, 216, 203, 0.12);
+    border-color: rgba(107, 216, 203, 0.35);
+    color: #86f2e4;
+    .material-symbols-outlined { color: #6bd8cb; }
+  }
+
+  &--login {
+    background-color: rgba(251, 191, 36, 0.12);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #fde68a;
+    font-weight: 600;
+    cursor: pointer;
+    .material-symbols-outlined { color: #fbbf24; }
+    &:hover { background-color: rgba(251, 191, 36, 0.22); }
+  }
+}
+
 /* Estimator */
 .estimator-strip {
   display: flex;
@@ -415,7 +455,92 @@
 
   &--percent { border-top: 3px solid #6bd8cb; }
   &--fixed { border-top: 3px solid #b7c4ff; }
-  &--upcoming { border-top: 3px solid #fbbf24; }
+  &--locked {
+    border-top: 3px solid #64748b;
+    background: linear-gradient(155deg, #16191f 0%, #111417 100%);
+    border-color: rgba(100, 116, 139, 0.35);
+    opacity: 0.88;
+
+    &:hover { transform: translateY(-2px); border-color: rgba(148, 163, 184, 0.45); }
+  }
+  &--login-lock {
+    border-top: 3px solid #fbbf24;
+    border-color: rgba(251, 191, 36, 0.35);
+    opacity: 0.96;
+  }
+}
+
+.copy-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+
+  .material-symbols-outlined { font-size: 14px; }
+
+  &--open {
+    background-color: rgba(107, 216, 203, 0.18);
+    color: #6bd8cb;
+  }
+
+  &--login {
+    background-color: rgba(251, 191, 36, 0.18);
+    color: #fbbf24;
+  }
+
+  &--locked {
+    background-color: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+  }
+}
+
+.constraint-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.c-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+
+  .material-symbols-outlined { font-size: 13px; }
+
+  &--member { background-color: rgba(183, 196, 255, 0.14); color: #b7c4ff; }
+  &--day { background-color: rgba(107, 216, 203, 0.12); color: #6bd8cb; }
+  &--special { background-color: rgba(251, 191, 36, 0.14); color: #fcd34d; }
+}
+
+.lock-reason-box {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #fecaca;
+  font-size: 12px;
+  line-height: 17px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+
+  .material-symbols-outlined { font-size: 16px; color: #f87171; flex-shrink: 0; margin-top: 1px; }
+
+  &--login {
+    background-color: rgba(251, 191, 36, 0.11);
+    border-color: rgba(251, 191, 36, 0.3);
+    color: #fde68a;
+    .material-symbols-outlined { color: #fbbf24; }
+  }
 }
 
 .voucher-top {
@@ -550,11 +675,21 @@
 }
 
 .code-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--font-mono);
   font-size: 14px;
   letter-spacing: 0.08em;
   color: #b7c4ff;
+
+  &--masked {
+    color: #8e90a0;
+    letter-spacing: 0.12em;
+  }
 }
+
+.code-lock-ic { font-size: 14px; color: #fbbf24; }
 
 .voucher-btns {
   display: flex;
@@ -594,6 +729,39 @@
     background-color: #6bd8cb;
     color: #003732;
   }
+}
+
+.btn-unlock-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background-color: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+
+  .material-symbols-outlined { font-size: 16px; }
+  &:hover { background-color: #fbbf24; color: #1c1917; }
+}
+
+.btn-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  background-color: rgba(30, 35, 42, 0.85);
+  color: #7e8596;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: not-allowed;
+
+  .material-symbols-outlined { font-size: 15px; }
 }
 
 /* ================= Gift Products Grid ================= */
@@ -975,6 +1143,10 @@
   font-size: 13px;
   font-weight: 600;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+
+  &--warn {
+    background-color: #b45309;
+  }
 }
 
 .spin { animation: spin 1s linear infinite; }

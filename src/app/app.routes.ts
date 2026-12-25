@@ -1,13 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminAuthGuard } from './core/guards/admin-auth.guard';
 import { clientAuthGuard } from './core/guards/client-auth.guard';
-import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
-import { AdminDoAn } from './features/admin/do-an/admin-do-an';
 import { AdminLayout } from './features/admin/layout/admin-layout';
-import { AdminPhim } from './features/admin/phim/admin-phim';
-import { AdminPhongChieu } from './features/admin/phong-chieu/admin-phong-chieu';
-import { AdminSuatChieu } from './features/admin/suat-chieu/admin-suat-chieu';
-import { AdminTheLoai } from './features/admin/the-loai/admin-the-loai';
 import { ClientChonGhe } from './features/client/chon-ghe/client-chon-ghe';
 import { ClientDatVe } from './features/client/dat-ve/client-dat-ve';
 import { ClientHome } from './features/client/home/client-home';
@@ -28,7 +22,13 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 
       // Nhóm 1: Thống kê & Báo cáo
-      { path: 'dashboard', component: AdminDashboard },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/admin/dashboard/admin-dashboard').then(
+            (m) => m.AdminDashboard
+          ),
+      },
       {
         path: 'thong-ke-phim',
         component: AdminPlaceholder,
@@ -38,19 +38,29 @@ export const routes: Routes = [
       // Nhóm 2: Phim & Phòng chiếu
       {
         path: 'phim',
-        component: AdminPhim,
+        loadComponent: () =>
+          import('./features/admin/phim/admin-phim').then((m) => m.AdminPhim),
       },
       {
         path: 'the-loai',
-        component: AdminTheLoai,
+        loadComponent: () =>
+          import('./features/admin/the-loai/admin-the-loai').then(
+            (m) => m.AdminTheLoai
+          ),
       },
       {
         path: 'suat-chieu',
-        component: AdminSuatChieu,
+        loadComponent: () =>
+          import('./features/admin/suat-chieu/admin-suat-chieu').then(
+            (m) => m.AdminSuatChieu
+          ),
       },
       {
         path: 'phong-chieu',
-        component: AdminPhongChieu,
+        loadComponent: () =>
+          import('./features/admin/phong-chieu/admin-phong-chieu').then(
+            (m) => m.AdminPhongChieu
+          ),
       },
 
       // Nhóm 3: Bán vé & Dịch vụ
@@ -70,13 +80,14 @@ export const routes: Routes = [
       },
       {
         path: 'do-an',
-        component: AdminDoAn,
+        loadComponent: () =>
+          import('./features/admin/do-an/admin-do-an').then((m) => m.AdminDoAn),
         data: { defaultCategory: 'all' },
       },
       {
         path: 'combo',
-        component: AdminDoAn,
-        data: { defaultCategory: 'Combo' },
+        redirectTo: 'do-an',
+        pathMatch: 'full',
       },
       {
         path: 'khuyen-mai',
@@ -89,13 +100,17 @@ export const routes: Routes = [
       // Nhóm 4: Khách hàng & Hệ thống
       {
         path: 'khach-hang',
-        component: AdminPlaceholder,
-        data: { title: 'Khách hàng', group: 'Khách hàng & Hệ thống', icon: 'group' },
+        loadComponent: () =>
+          import('./features/admin/khach-hang/admin-khach-hang').then(
+            (m) => m.AdminKhachHang
+          ),
       },
       {
         path: 'danh-gia',
-        component: AdminPlaceholder,
-        data: { title: 'Đánh giá phim', group: 'Khách hàng & Hệ thống', icon: 'reviews' },
+        loadComponent: () =>
+          import('./features/admin/danh-gia/admin-danh-gia').then(
+            (m) => m.AdminDanhGia
+          ),
       },
       {
         path: 'tai-khoan',
@@ -125,6 +140,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/client/tin-tuc/client-tin-tuc').then(
         (m) => m.ClientTinTuc
+      ),
+  },
+  {
+    path: 'gioi-thieu',
+    loadComponent: () =>
+      import('./features/client/gioi-thieu/client-gioi-thieu').then(
+        (m) => m.ClientGioiThieu
       ),
   },
   {

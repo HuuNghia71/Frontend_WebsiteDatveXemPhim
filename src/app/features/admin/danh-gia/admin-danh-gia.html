@@ -1,0 +1,468 @@
+<section class="reviews-page">
+  <!-- Header -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Quản lý Đánh giá phim</h1>
+      <p class="page-subtitle">
+        Kiểm duyệt bình luận khán giả, theo dõi phân bố điểm số theo từng phim và gửi phản hồi chính thức từ rạp.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <a routerLink="/admin/phim" class="secondary-btn">
+        <span class="material-symbols-outlined">theaters</span>
+        <span>Quản lý phim</span>
+      </a>
+      <button type="button" class="primary-btn" (click)="loadOverview()" [disabled]="isLoading()">
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </header>
+
+  @if (toastMessage()) {
+    <div class="toast-banner" [class.toast-banner--error]="toastTone() === 'error'" role="status">
+      <span class="material-symbols-outlined">
+        {{ toastTone() === 'error' ? 'error' : 'check_circle' }}
+      </span>
+      <span>{{ toastMessage() }}</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- 4 KPI Cards -->
+  <section class="kpi-grid" aria-label="Thống kê đánh giá phim">
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tổng lượt đánh giá</span>
+        <span class="kpi-icon kpi-icon--primary">
+          <span class="material-symbols-outlined">reviews</span>
+        </span>
+      </div>
+      <strong class="kpi-value tabular-nums">{{ kpi().tongDanhGia }}</strong>
+      <span class="kpi-sub tabular-nums">
+        {{ kpi().dangHienThi }} hiển thị • <b class="text-danger">{{ kpi().daAn }}</b> đã ẩn
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Điểm trung bình toàn rạp</span>
+        <span class="kpi-icon kpi-icon--warning">
+          <span class="material-symbols-outlined">star</span>
+        </span>
+      </div>
+      <div class="avg-score-row tabular-nums">
+        <strong class="kpi-value">{{ kpi().diemTrungBinh.toFixed(1) }}</strong>
+        <span class="avg-max">/ 5.0</span>
+        <span class="star-row">
+          @for (filled of getStarsArray(kpi().diemTrungBinh); track $index) {
+            <span class="material-symbols-outlined" [class.filled]="filled === 1">star</span>
+          }
+        </span>
+      </div>
+      <span class="kpi-sub">Tính trên các đánh giá đang hiển thị</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tích cực (4–5★) / Tiêu cực (1–2★)</span>
+        <span class="kpi-icon kpi-icon--secondary">
+          <span class="material-symbols-outlined">thumb_up</span>
+        </span>
+      </div>
+      <div class="split-kpi tabular-nums">
+        <strong class="kpi-value kpi-value--secondary">{{ kpi().danhGiaTichCuc }}</strong>
+        <span class="split-sep">/</span>
+        <strong class="kpi-value text-danger">{{ kpi().danhGiaTieuCuc }}</strong>
+      </div>
+      <span class="kpi-sub">Nhấn lọc 1–2★ để ưu tiên xử lý phản hồi</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">Tỷ lệ rạp đã phản hồi</span>
+        <span class="kpi-icon kpi-icon--primary">
+          <span class="material-symbols-outlined">forum</span>
+        </span>
+      </div>
+      <strong class="kpi-value tabular-nums">{{ replyRatePercent() }}%</strong>
+      <span class="kpi-sub tabular-nums">
+        {{ kpi().daPhanHoi }} đã phản hồi • {{ kpi().chuaPhanHoi }} chưa phản hồi
+      </span>
+    </article>
+  </section>
+
+  <!-- 2-Column Analytics Strip -->
+  <section class="analytics-grid">
+    <!-- Star Distribution -->
+    <article class="panel-card">
+      <header class="panel-head">
+        <div>
+          <h2>Phân bố số sao</h2>
+          <p>Nhấn vào từng mức sao để lọc nhanh danh sách bên dưới</p>
+        </div>
+        @if (starFilter() !== 'all') {
+          <button type="button" class="link-btn" (click)="starFilter.set('all')">Bỏ lọc sao</button>
+        }
+      </header>
+
+      <div class="star-bars">
+        @for (bucket of starBuckets(); track bucket.soSao) {
+          <button
+            type="button"
+            class="star-bar-row"
+            [class.active]="starFilter() === ('' + bucket.soSao)"
+            (click)="toggleStarBucket(bucket.soSao)"
+          >
+            <span class="bar-label tabular-nums">
+              {{ bucket.soSao }} <span class="material-symbols-outlined star-mini">star</span>
+            </span>
+            <span class="bar-track">
+              <span
+                class="bar-fill"
+                [class.bar-fill--low]="bucket.soSao <= 2"
+                [style.width.%]="bucket.tyLe"
+              ></span>
+            </span>
+            <span class="bar-stat tabular-nums">{{ bucket.soLuong }} ({{ bucket.tyLe }}%)</span>
+          </button>
+        }
+      </div>
+    </article>
+
+    <!-- Movie Ratings Ranking -->
+    <article class="panel-card">
+      <header class="panel-head">
+        <div>
+          <h2>Điểm đánh giá theo phim</h2>
+          <p>Chọn một phim để kiểm duyệt toàn bộ nhận xét của phim đó</p>
+        </div>
+        @if (selectedPhimId() > 0) {
+          <button type="button" class="link-btn" (click)="selectedPhimId.set(0)">Xem tất cả phim</button>
+        }
+      </header>
+
+      @if (topPhims().length === 0) {
+        <p class="panel-empty">Chưa có bộ phim nào có lượt đánh giá.</p>
+      } @else {
+        <div class="movie-rank-list">
+          @for (m of topPhims(); track m.phimId) {
+            <button
+              type="button"
+              class="movie-rank-item"
+              [class.active]="selectedPhimId() === m.phimId"
+              (click)="toggleMovieFilter(m.phimId)"
+            >
+              <div class="movie-rank-left">
+                @if (m.poster) {
+                  <img [src]="resolveImageUrl(m.poster)" [alt]="m.tenPhim" class="movie-thumb" />
+                } @else {
+                  <div class="movie-thumb movie-thumb--placeholder">
+                    <span class="material-symbols-outlined">movie</span>
+                  </div>
+                }
+                <div class="movie-rank-info">
+                  <strong>{{ m.tenPhim }}</strong>
+                  <span class="tabular-nums">
+                    {{ m.soLuotDanhGia }} lượt
+                    @if (m.soDanhGiaTieuCuc > 0) {
+                      • <b class="text-danger">{{ m.soDanhGiaTieuCuc }} tiêu cực</b>
+                    }
+                  </span>
+                </div>
+              </div>
+              <span class="movie-score-pill tabular-nums">
+                <span class="material-symbols-outlined star-mini">star</span>
+                <span>{{ m.diemTrungBinh.toFixed(1) }}</span>
+              </span>
+            </button>
+          }
+        </div>
+      }
+    </article>
+  </section>
+
+  <!-- Filter Bar -->
+  <section class="toolbar-card">
+    <div class="filter-pills">
+      <button type="button" class="pill-btn" [class.active]="visibilityFilter() === 'all'" (click)="visibilityFilter.set('all')">
+        Tất cả ({{ kpi().tongDanhGia }})
+      </button>
+      <button type="button" class="pill-btn" [class.active]="visibilityFilter() === 'visible'" (click)="visibilityFilter.set('visible')">
+        Đang hiển thị ({{ kpi().dangHienThi }})
+      </button>
+      <button type="button" class="pill-btn" [class.active]="visibilityFilter() === 'hidden'" (click)="visibilityFilter.set('hidden')">
+        Đã ẩn ({{ kpi().daAn }})
+      </button>
+      <button type="button" class="pill-btn" [class.active]="visibilityFilter() === 'unreplied'" (click)="visibilityFilter.set('unreplied')">
+        Chưa phản hồi ({{ kpi().chuaPhanHoi }})
+      </button>
+      <button type="button" class="pill-btn" [class.active]="starFilter() === 'negative'" (click)="starFilter.set(starFilter() === 'negative' ? 'all' : 'negative')">
+        Tiêu cực 1–2★ ({{ kpi().danhGiaTieuCuc }})
+      </button>
+    </div>
+
+    <div class="toolbar-controls">
+      <label class="search-box">
+        <span class="material-symbols-outlined">search</span>
+        <input
+          type="search"
+          placeholder="Tìm theo phim, khách hàng, nội dung đánh giá..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </label>
+
+      <select
+        class="filter-select"
+        aria-label="Lọc theo phim"
+        [ngModel]="selectedPhimId()"
+        (ngModelChange)="selectedPhimId.set(+$event)"
+      >
+        <option [value]="0">Tất cả phim</option>
+        @for (m of topPhims(); track m.phimId) {
+          <option [value]="m.phimId">{{ m.tenPhim }} ({{ m.soLuotDanhGia }})</option>
+        }
+      </select>
+
+      <select
+        class="filter-select"
+        aria-label="Sắp xếp"
+        [ngModel]="sortBy()"
+        (ngModelChange)="sortBy.set($event)"
+      >
+        <option value="newest">Mới nhất trước</option>
+        <option value="rating-desc">Điểm cao đến thấp</option>
+        <option value="rating-asc">Điểm thấp đến cao</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Reviews Moderation Feed -->
+  <section class="feed-section">
+    @if (isLoading()) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <p>Đang tải danh sách đánh giá phim...</p>
+      </div>
+    } @else if (filteredItems().length === 0) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined">rate_review</span>
+        <h3>Chưa có đánh giá nào khớp bộ lọc</h3>
+        <p>Thử xóa bộ lọc hoặc chờ khán giả gửi nhận xét sau khi xem phim tại Aura Cinema.</p>
+        @if (items().length > 0) {
+          <button type="button" class="secondary-btn" (click)="resetFilters()">Đặt lại bộ lọc</button>
+        }
+      </div>
+    } @else {
+      <div class="review-list">
+        @for (r of filteredItems(); track r.danhGiaId) {
+          <article class="review-card" [class.review-card--hidden]="!r.trangThai" [class.review-card--low]="r.soSao <= 2">
+            <!-- Top Row -->
+            <div class="review-top">
+              <div class="review-movie">
+                @if (r.posterPhim) {
+                  <img [src]="resolveImageUrl(r.posterPhim)" [alt]="r.tenPhim" class="review-poster" />
+                } @else {
+                  <div class="review-poster review-poster--placeholder">
+                    <span class="material-symbols-outlined">movie</span>
+                  </div>
+                }
+                <div class="review-meta-col">
+                  <div class="review-title-line">
+                    <strong class="movie-name">{{ r.tenPhim }}</strong>
+                    <span class="vis-badge" [class.vis-badge--visible]="r.trangThai" [class.vis-badge--hidden]="!r.trangThai">
+                      <span class="dot"></span>
+                      <span>{{ r.trangThai ? 'Hiển thị công khai' : 'Đã ẩn kiểm duyệt' }}</span>
+                    </span>
+                  </div>
+
+                  <div class="reviewer-line">
+                    <span class="reviewer-avatar">{{ getInitials(r.tenKhachHang) }}</span>
+                    <span class="reviewer-name">{{ r.tenKhachHang }}</span>
+                    <span class="mono reviewer-code">{{ r.maThanhVien }}</span>
+                    @if (r.emailKhachHang) {
+                      <span class="reviewer-email">• {{ r.emailKhachHang }}</span>
+                    }
+                    @if (r.daXacThucMuaVe) {
+                      <span class="verified-chip">
+                        <span class="material-symbols-outlined">verified</span>
+                        <span>Đã xác thực mua vé</span>
+                      </span>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <div class="review-rating-box tabular-nums">
+                <div class="star-row">
+                  @for (filled of getStarsArray(r.soSao); track $index) {
+                    <span class="material-symbols-outlined" [class.filled]="filled === 1">star</span>
+                  }
+                </div>
+                <span class="rating-date">{{ formatDateTime(r.ngayDanhGia) }}</span>
+              </div>
+            </div>
+
+            <!-- Content Quote -->
+            <div class="review-content">
+              <p>{{ r.noiDung || 'Khán giả chỉ chấm điểm sao và không để lại bình luận chi tiết.' }}</p>
+            </div>
+
+            <!-- Admin Reply Box -->
+            @if (r.phanHoiAdmin) {
+              <div class="admin-reply-box">
+                <div class="reply-head">
+                  <span class="reply-author">
+                    <span class="material-symbols-outlined">support_agent</span>
+                    <span>Phản hồi từ Aura Cinema</span>
+                  </span>
+                  <span class="reply-time tabular-nums">{{ formatDateTime(r.ngayPhanHoi) }}</span>
+                </div>
+                <p class="reply-text">{{ r.phanHoiAdmin }}</p>
+              </div>
+            }
+
+            <!-- Action Footer -->
+            <footer class="review-actions">
+              <button type="button" class="action-btn action-btn--primary" (click)="openReplyModal(r)">
+                <span class="material-symbols-outlined">reply</span>
+                <span>{{ r.phanHoiAdmin ? 'Sửa phản hồi' : 'Phản hồi' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="action-btn"
+                [disabled]="busyReviewId() === r.danhGiaId"
+                (click)="toggleVisibility(r)"
+              >
+                <span class="material-symbols-outlined">{{ r.trangThai ? 'visibility_off' : 'visibility' }}</span>
+                <span>{{ r.trangThai ? 'Ẩn đánh giá' : 'Hiển thị lại' }}</span>
+              </button>
+
+              <button type="button" class="action-btn action-btn--danger" (click)="openDeleteModal(r)">
+                <span class="material-symbols-outlined">delete</span>
+                <span>Xóa</span>
+              </button>
+            </footer>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</section>
+
+<!-- ==================== REPLY MODAL ==================== -->
+@if (replyTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeReplyModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <h3>Phản hồi đánh giá khán giả</h3>
+          <p class="modal-sub">{{ target.tenPhim }} • {{ target.tenKhachHang }} ({{ target.soSao }}★)</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeReplyModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <div class="quoted-review">
+          <div class="star-row">
+            @for (filled of getStarsArray(target.soSao); track $index) {
+              <span class="material-symbols-outlined" [class.filled]="filled === 1">star</span>
+            }
+          </div>
+          <p>“{{ target.noiDung || 'Không có bình luận chi tiết.' }}”</p>
+        </div>
+
+        @if (replyError()) {
+          <div class="error-banner">{{ replyError() }}</div>
+        }
+
+        <div class="quick-templates">
+          <span class="quick-label">Mẫu phản hồi nhanh:</span>
+          <div class="quick-chips">
+            @for (tpl of quickReplyTemplates; track tpl.label) {
+              <button type="button" class="quick-chip" (click)="applyQuickReply(tpl.text)">
+                {{ tpl.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="admin-reply-input">Nội dung phản hồi chính thức</label>
+          <textarea
+            id="admin-reply-input"
+            rows="4"
+            maxlength="1000"
+            placeholder="Nhập lời cảm ơn hoặc phản hồi hỗ trợ tới khán giả..."
+            [ngModel]="replyText()"
+            (ngModelChange)="replyText.set($event)"
+          ></textarea>
+          <span class="char-counter tabular-nums">{{ replyText().length }} / 1,000 ký tự</span>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        @if (target.phanHoiAdmin) {
+          <button
+            type="button"
+            class="outline-danger-btn"
+            (click)="submitReply(true)"
+            [disabled]="isSavingReply()"
+          >
+            Gỡ phản hồi
+          </button>
+        }
+        <div class="footer-right">
+          <button type="button" class="secondary-btn" (click)="closeReplyModal()" [disabled]="isSavingReply()">Hủy</button>
+          <button type="button" class="primary-btn" (click)="submitReply(false)" [disabled]="isSavingReply()">
+            <span>{{ isSavingReply() ? 'Đang gửi...' : 'Lưu phản hồi' }}</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- ==================== DELETE CONFIRM MODAL ==================== -->
+@if (deleteTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeDeleteModal()">
+    <div class="modal-card modal-card--sm" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h3>Xóa vĩnh viễn đánh giá</h3>
+        <button type="button" class="icon-btn" (click)="closeDeleteModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <p class="confirm-text">
+          Bạn có chắc muốn xóa vĩnh viễn đánh giá <strong>{{ target.soSao }}★</strong> của
+          <strong>{{ target.tenKhachHang }}</strong> cho phim <strong>{{ target.tenPhim }}</strong>?
+        </p>
+        <p class="confirm-hint">
+          Nếu chỉ muốn tạm ẩn khỏi trang phim công khai mà vẫn giữ dữ liệu, hãy dùng nút <b>Ẩn đánh giá</b> thay vì xóa vĩnh viễn.
+        </p>
+      </div>
+
+      <footer class="modal-footer">
+        <div class="footer-right">
+          <button type="button" class="secondary-btn" (click)="closeDeleteModal()" [disabled]="isDeleting()">Hủy</button>
+          <button type="button" class="danger-btn" (click)="confirmDelete()" [disabled]="isDeleting()">
+            <span>{{ isDeleting() ? 'Đang xóa...' : 'Xóa vĩnh viễn' }}</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+}

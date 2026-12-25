@@ -453,7 +453,38 @@ export class ClientTaiKhoan implements OnInit, OnDestroy {
       });
   }
 
-  copyPromoCode(code: string): void {
+  readonly promoFilter = signal<'all' | 'copyable' | 'locked'>('all');
+
+  readonly todayContextLabel = computed(() => {
+    const now = new Date();
+    const dowMap = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    return `${dowMap[now.getDay()]}, ${dd}/${mm}/${now.getFullYear()}`;
+  });
+
+  readonly copyablePromosCount = computed(
+    () => this.promos().filter((p) => p.coTheSaoChep !== false).length
+  );
+
+  readonly lockedPromosCount = computed(
+    () => this.promos().filter((p) => p.coTheSaoChep === false).length
+  );
+
+  readonly filteredPromos = computed(() => {
+    const f = this.promoFilter();
+    const list = this.promos();
+    if (f === 'copyable') return list.filter((p) => p.coTheSaoChep !== false);
+    if (f === 'locked') return list.filter((p) => p.coTheSaoChep === false);
+    return list;
+  });
+
+  copyPromoCode(km: KhachHangPromoItem): void {
+    if (km.coTheSaoChep === false) {
+      this.showToast(km.lyDoKhoa || 'Mã ưu đãi này hiện chưa đủ điều kiện sao chép.', 'error');
+      return;
+    }
+    const code = km.maKhuyenMai;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText(code).catch(() => {});
     }
@@ -465,6 +496,13 @@ export class ClientTaiKhoan implements OnInit, OnDestroy {
         this.copiedPromoCode.set(null);
       }
     }, 2400);
+  }
+
+  getPromoLockBadge(km: KhachHangPromoItem): string {
+    if (km.loaiKhoa === 'UPCOMING') return 'Chưa mở nhận mã';
+    if (km.loaiKhoa === 'SPECIAL_DATE') return `Chỉ ngày ${this.formatDateOnlyVN(km.ngayApDungDacBiet)}`;
+    if (km.loaiKhoa === 'WEEKDAY') return km.nhanThuApDung ? `Chỉ ${km.nhanThuApDung}` : 'Chưa đúng ngày';
+    return 'Chưa đủ điều kiện';
   }
 
   logoutNow(): void {

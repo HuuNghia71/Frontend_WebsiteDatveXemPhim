@@ -41,4 +41,15 @@ export interface ClientUserProfile {
 export interface AuthLoginResponse extends ClientUserProfile {
   accessToken: string;
   expiresAt: string;
+  isNewAccount?: boolean;
+}
+
+export interface GoogleAuthConfig {
+  enabled: boolean;
+  clientId: string;
+}
+
+export interface GoogleAuthRequest {
+  accessToken?: string;
+  idToken?: string;
 }

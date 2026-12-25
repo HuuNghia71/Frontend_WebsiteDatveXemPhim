@@ -1,0 +1,350 @@
+<div class="about-shell">
+  <!-- Theater Atmosphere (GPU-only, 120+ FPS) -->
+  <div class="theater-bg" aria-hidden="true">
+    <div class="screen-ambient-glow"></div>
+    <div class="theater-acoustic-ribs"></div>
+    <div class="projector-beam-cone"></div>
+    <div class="projector-lens-glow"></div>
+    <div class="screen-horizon-arc"></div>
+    <div class="stage-sheen"></div>
+  </div>
+
+  <app-client-topbar activeKey="gioi-thieu" />
+
+  <main class="about-main">
+    <!-- ==================== HERO STORY BANNER ==================== -->
+    <section class="about-hero">
+      <span class="reticle reticle--tl" aria-hidden="true"></span>
+      <span class="reticle reticle--tr" aria-hidden="true"></span>
+      <span class="reticle reticle--bl" aria-hidden="true"></span>
+      <span class="reticle reticle--br" aria-hidden="true"></span>
+
+      <div class="hero-copy">
+        <span class="eyebrow">AURA CINEMA • ĐIỆN ẢNH THẾ HỆ MỚI</span>
+        <h1 class="hero-title">
+          Nơi Mọi Khung Hình Trở Thành Ký Ức<span class="title-dot">.</span>
+        </h1>
+        <p class="hero-desc">
+          <strong>Aura Cinema</strong> được xây dựng với tầm nhìn kết hợp chuẩn trình chiếu điện ảnh cao cấp cùng nền tảng đặt vé thông minh — từ mô phỏng góc nhìn ghế 3D trực quan, đồng bộ sơ đồ ghế real-time đến vé điện tử QR tiện lợi không chạm.
+        </p>
+
+        <div class="hero-actions">
+          <a routerLink="/phim" class="btn-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+            <span>Khám phá phim &amp; Đặt vé</span>
+          </a>
+          <a routerLink="/khuyen-mai" class="btn-secondary">
+            <span class="material-symbols-outlined" aria-hidden="true">local_offer</span>
+            <span>Kho khuyến mãi</span>
+          </a>
+          <a routerLink="/tin-tuc" class="btn-ghost">
+            <span class="material-symbols-outlined" aria-hidden="true">newspaper</span>
+            <span>Phim sắp chiếu</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Live Cinema Metrics -->
+      <div class="hero-metrics">
+        <article class="metric-card">
+          <span class="material-symbols-outlined metric-icon" aria-hidden="true">movie</span>
+          <strong class="metric-num tabular-nums">{{ totalMovies() }}</strong>
+          <span class="metric-lbl">Tựa phim trên hệ thống</span>
+        </article>
+        <article class="metric-card">
+          <span class="material-symbols-outlined metric-icon metric-icon--teal" aria-hidden="true">meeting_room</span>
+          <strong class="metric-num tabular-nums">{{ rooms().length }}</strong>
+          <span class="metric-lbl">Phòng chiếu vận hành</span>
+        </article>
+        <article class="metric-card">
+          <span class="material-symbols-outlined metric-icon metric-icon--gold" aria-hidden="true">event_seat</span>
+          <strong class="metric-num tabular-nums">{{ totalSeats() }}</strong>
+          <span class="metric-lbl">Ghế ngồi tiêu chuẩn &amp; VIP</span>
+        </article>
+        <article class="metric-card">
+          <span class="material-symbols-outlined metric-icon" aria-hidden="true">redeem</span>
+          <strong class="metric-num tabular-nums">{{ activePromosCount() }}</strong>
+          <span class="metric-lbl">Chương trình ưu đãi đang mở</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 1: ĐIỂM KHÁC BIỆT CÔNG NGHỆ ==================== -->
+    <section class="content-section">
+      <header class="section-head">
+        <span class="section-kicker">01 / CÔNG NGHỆ &amp; TRẢI NGHIỆM</span>
+        <h2 class="section-title">Điều làm nên bản sắc Aura Cinema</h2>
+        <p class="section-sub">
+          Mỗi bước trong hành trình xem phim đều được tối ưu mượt mà từ lúc chọn ghế trên màn hình đến lúc đèn phòng chiếu tắt xuống.
+        </p>
+      </header>
+
+      <div class="pillar-grid">
+        <article class="pillar-card">
+          <div class="pillar-icon pillar-icon--blue">
+            <span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span>
+          </div>
+          <h3>Mô phỏng 3D góc nhìn ghế</h3>
+          <p>
+            Trải nghiệm không gian phòng chiếu 3D chuẩn tỷ lệ thực tế bằng Three.js, xem trước góc nhìn từ đúng vị trí ghế lên màn chiếu đang phát trailer.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon pillar-icon--teal">
+            <span class="material-symbols-outlined" aria-hidden="true">bolt</span>
+          </div>
+          <h3>Giữ ghế Real-Time 5 phút</h3>
+          <p>
+            Công nghệ SignalR đồng bộ trạng thái sơ đồ ghế tức thì giữa mọi khách hàng, loại bỏ hoàn toàn tình trạng chọn trùng ghế giờ cao điểm.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon pillar-icon--gold">
+            <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+          </div>
+          <h3>Thanh toán đa kênh &amp; E-Ticket QR</h3>
+          <p>
+            Hỗ trợ Ví MoMo, ZaloPay QR, Thẻ ATM nội địa &amp; Thẻ quốc tế kèm xác thực OTP; xuất vé điện tử QR check-in nhanh không cần in giấy.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon pillar-icon--purple">
+            <span class="material-symbols-outlined" aria-hidden="true">surround_sound</span>
+          </div>
+          <h3>Chuẩn hình ảnh 4K &amp; Dolby Atmos</h3>
+          <p>
+            Màn chiếu cong độ tương phản cao, âm thanh vòm đa chiều sống động cùng quầy bắp nước, combo và quà tặng phim bản giới hạn.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2: HỆ THỐNG PHÒNG CHIẾU TRỰC TIẾP ==================== -->
+    <section class="content-section">
+      <header class="section-head">
+        <span class="section-kicker">02 / KHÔNG GIAN TRÌNH CHIẾU THỰC TẾ</span>
+        <h2 class="section-title">Hệ thống phòng chiếu Aura Cinema</h2>
+        <p class="section-sub">
+          Thông số sức chứa và phân bổ hạng ghế được đồng bộ trực tiếp từ hệ thống vận hành rạp.
+        </p>
+      </header>
+
+      @if (isLoading()) {
+        <div class="state-card">Đang tải thông tin phòng chiếu...</div>
+      } @else if (rooms().length === 0) {
+        <div class="state-card">Hệ thống phòng chiếu đang được cập nhật.</div>
+      } @else {
+        <div class="rooms-grid">
+          @for (room of rooms(); track room.phongChieuId) {
+            <article class="room-card">
+              <div class="room-head">
+                <div class="room-title-wrap">
+                  <span class="material-symbols-outlined room-icon" aria-hidden="true">theaters</span>
+                  <div>
+                    <h3 class="room-name">{{ room.tenPhong }}</h3>
+                    <span class="room-grid-dim tabular-nums">
+                      Bố cục {{ room.soHang }} hàng × {{ room.soCot }} cột
+                    </span>
+                  </div>
+                </div>
+                <span class="room-status">Đang hoạt động</span>
+              </div>
+
+              <div class="room-capacity tabular-nums">
+                <strong>{{ room.tongSoGhe }}</strong>
+                <span>ghế ngồi</span>
+                <span class="room-showtimes">• {{ room.soSuatChieu }} suất chiếu</span>
+              </div>
+
+              <!-- Visual Seat Breakdown Bar -->
+              <div class="seat-bar" aria-hidden="true">
+                <span
+                  class="seat-seg seat-seg--std"
+                  [style.width.%]="seatPercent(room.soGheThuong, room.tongSoGhe)"
+                ></span>
+                <span
+                  class="seat-seg seat-seg--vip"
+                  [style.width.%]="seatPercent(room.soGheVip, room.tongSoGhe)"
+                ></span>
+                <span
+                  class="seat-seg seat-seg--couple"
+                  [style.width.%]="seatPercent(room.soGheDoi, room.tongSoGhe)"
+                ></span>
+              </div>
+
+              <div class="room-legend tabular-nums">
+                <span><i class="dot dot--std"></i> Thường: {{ room.soGheThuong }}</span>
+                <span><i class="dot dot--vip"></i> VIP: {{ room.soGheVip }}</span>
+                <span><i class="dot dot--couple"></i> Đôi: {{ room.soGheDoi }}</span>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- ==================== SECTION 3: HẠNG GHẾ & HÀNH TRÌNH ĐẶT VÉ 3 BƯỚC ==================== -->
+    <section class="content-section">
+      <div class="split-showcase">
+        <!-- Left: Seat Tiers -->
+        <div class="panel-box">
+          <span class="section-kicker">03 / CÁC HẠNG GHẾ TẠI RẠP</span>
+          <h2 class="panel-title">Tối ưu sự thoải mái cho từng vị trí</h2>
+
+          <div class="tiers-list">
+            @for (tier of seatTypes(); track tier.loaiGheId) {
+              @let meta = getSeatTierDisplay(tier.tenLoaiGhe);
+              <div class="tier-row" [class]="'tier-row--' + meta.accent">
+                <div class="tier-icon">
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ meta.icon }}</span>
+                </div>
+                <div class="tier-info">
+                  <div class="tier-head">
+                    <strong>{{ meta.title }}</strong>
+                    <span class="tier-surcharge tabular-nums">
+                      {{ tier.phuThu > 0 ? '+' + formatCurrency(tier.phuThu) + 'đ phụ thu' : 'Giá vé tiêu chuẩn' }}
+                    </span>
+                  </div>
+                  <p>{{ meta.desc }}</p>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Right: 3-Step Booking Journey -->
+        <div class="panel-box">
+          <span class="section-kicker">04 / QUY TRÌNH ĐẶT VÉ ONLINE</span>
+          <h2 class="panel-title">Chỉ 3 bước chạm — vào rạp ngay</h2>
+
+          <ol class="steps-list">
+            <li>
+              <span class="step-num">01</span>
+              <div>
+                <strong>Chọn phim &amp; suất chiếu phù hợp</strong>
+                <p>Lọc nhanh theo Hôm nay, Ngày mai hoặc ngày tự chọn; xem trailer chất lượng cao và đánh giá khán giả.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">02</span>
+              <div>
+                <strong>Chọn ghế &amp; Xem trước góc nhìn 3D</strong>
+                <p>Xem trực quan sơ đồ phòng chiếu, bước vào góc nhìn 3D thực tế và giữ ghế an toàn trong 5 phút.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">03</span>
+              <div>
+                <strong>Thêm bắp nước, quà ưu đãi &amp; Nhận mã QR</strong>
+                <p>Thanh toán nhanh qua MoMo, ZaloPay, thẻ ATM/Quốc tế và nhận ngay vé điện tử E-Ticket lưu trong tài khoản.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4: FAQ & LIÊN HỆ RẠP ==================== -->
+    <section class="content-section">
+      <div class="faq-contact-grid">
+        <!-- FAQ Accordion -->
+        <div class="faq-col">
+          <span class="section-kicker">05 / CÂU HỎI THƯỜNG GẶP</span>
+          <h2 class="section-title">Giải đáp nhanh cho khán giả</h2>
+
+          <div class="faq-list">
+            @for (faq of faqs; track faq.id) {
+              <article class="faq-item" [class.faq-item--open]="openFaqId() === faq.id">
+                <button
+                  type="button"
+                  class="faq-trigger"
+                  [attr.aria-expanded]="openFaqId() === faq.id"
+                  (click)="toggleFaq(faq.id)"
+                >
+                  <span>{{ faq.question }}</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ openFaqId() === faq.id ? 'expand_less' : 'expand_more' }}
+                  </span>
+                </button>
+                @if (openFaqId() === faq.id) {
+                  <div class="faq-answer">{{ faq.answer }}</div>
+                }
+              </article>
+            }
+          </div>
+        </div>
+
+        <!-- Contact & Hours Card -->
+        <aside class="contact-card">
+          <span class="section-kicker">LIÊN HỆ &amp; HỖ TRỢ KHÁCH HÀNG</span>
+          <h3 class="contact-title">Cụm Rạp AURA CINEMA</h3>
+          <p class="contact-sub">
+            Luôn sẵn sàng hỗ trợ đặt vé nhóm, tổ chức sự kiện phòng chiếu riêng và giải đáp thắc mắc giao dịch.
+          </p>
+
+          <ul class="contact-list">
+            <li>
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+              <div>
+                <span class="c-label">Địa chỉ cụm rạp</span>
+                <strong>Tầng 5, Trung tâm Thương mại Aura Plaza, Quận 1, TP. Hồ Chí Minh</strong>
+              </div>
+            </li>
+            <li>
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <div>
+                <span class="c-label">Giờ hoạt động</span>
+                <strong class="tabular-nums">08:00 – 23:30 (Thứ 2 đến Chủ Nhật &amp; Ngày lễ)</strong>
+              </div>
+            </li>
+            <li>
+              <span class="material-symbols-outlined" aria-hidden="true">call</span>
+              <div class="c-copy-row">
+                <div>
+                  <span class="c-label">Hotline hỗ trợ</span>
+                  <strong class="tabular-nums">1900 6868</strong>
+                </div>
+                <button type="button" class="mini-copy" (click)="copyContact('1900 6868', 'Hotline')">
+                  Sao chép
+                </button>
+              </div>
+            </li>
+            <li>
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <div class="c-copy-row">
+                <div>
+                  <span class="c-label">Email chăm sóc khách hàng</span>
+                  <strong>support&#64;auracinema.vn</strong>
+                </div>
+                <button type="button" class="mini-copy" (click)="copyContact('support@auracinema.vn', 'Email')">
+                  Sao chép
+                </button>
+              </div>
+            </li>
+          </ul>
+
+          <div class="contact-cta">
+            <a routerLink="/phim" class="btn-primary btn-full">
+              <span class="material-symbols-outlined" aria-hidden="true">movie</span>
+              <span>Xem lịch chiếu &amp; Đặt vé ngay</span>
+            </a>
+            <a routerLink="/dang-nhap" class="btn-secondary btn-full">
+              <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              <span>Đăng ký thành viên Aura Pass</span>
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  @if (toastMessage()) {
+    <div class="toast-floating" role="status" aria-live="polite">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      <span>{{ toastMessage() }}</span>
+    </div>
+  }
+</div>

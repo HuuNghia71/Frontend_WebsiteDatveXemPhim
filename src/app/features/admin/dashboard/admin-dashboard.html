@@ -1,268 +1,573 @@
-<main class="dashboard-grid">
-  <!-- Center Column (8 cols) -->
-  <div class="center-col">
-    <!-- 3 Compact KPIs -->
-    <section aria-label="Chỉ số nhanh" class="kpi-grid">
-      @for (kpi of kpis; track kpi.label) {
-        <article class="kpi-card">
-          <div class="kpi-row">
-            <span class="kpi-label">{{ kpi.label }}</span>
-            <span
-              class="kpi-period"
-              [class.kpi-period--accent]="kpi.trendType === 'positive'"
-            >
-              {{ kpi.period }}
-            </span>
-          </div>
-          <div class="kpi-row kpi-row--value">
-            <span class="kpi-value tabular-nums">{{ kpi.value }}</span>
-            <span
-              class="kpi-trend"
-              [class.kpi-trend--positive]="kpi.trendType === 'positive'"
-              [class.kpi-trend--negative]="kpi.trendType === 'negative'"
-            >
-              {{ kpi.trend }}
-            </span>
-          </div>
-        </article>
-      }
-    </section>
-
-    <!-- Cinematic Hero Movie Banner -->
-    <section aria-label="Phim nổi bật trực tiếp" class="hero-banner">
-      <img
-        [src]="currentHero().bannerUrl"
-        [alt]="currentHero().eyebrow"
-        class="hero-bg"
-      />
-      <div class="hero-scrim"></div>
-
-      <div class="hero-content">
-        <div class="hero-info">
-          <span class="hero-eyebrow">{{ currentHero().eyebrow }}</span>
-          <p class="hero-subtitle">{{ currentHero().subtitle }}</p>
-          <p class="hero-figure tabular-nums">{{ currentHero().liveRevenue }}</p>
-          <div class="hero-cta-wrap">
-            <a routerLink="/admin/suat-chieu" class="hero-cta-btn">
-              <span class="material-symbols-outlined" aria-hidden="true">ios_share</span>
-              <span>Xem suất chiếu</span>
-            </a>
-          </div>
-        </div>
-
-        <div class="hero-nav">
-          <button
-            type="button"
-            class="hero-arrow-btn"
-            aria-label="Phim trước"
-            (click)="prevHero()"
-          >
-            <span class="material-symbols-outlined">chevron_left</span>
-          </button>
-          <button
-            type="button"
-            class="hero-arrow-btn"
-            aria-label="Phim tiếp theo"
-            (click)="nextHero()"
-          >
-            <span class="material-symbols-outlined">chevron_right</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Seating Report & Visual Seat Map -->
-    <section aria-label="Báo cáo phòng chiếu và sơ đồ ghế" class="surface-card">
-      <div class="card-header">
-        <h2 class="section-title">Báo cáo sơ đồ ghế</h2>
-        <select
-          aria-label="Chọn chi nhánh rạp"
-          class="branch-select"
-          [(ngModel)]="selectedBranch"
-        >
-          @for (branch of branches; track branch) {
-            <option [value]="branch">{{ branch }}</option>
-          }
-        </select>
-      </div>
-
-      <!-- Room Filter Tabs -->
-      <div role="tablist" aria-label="Lọc phòng chiếu" class="room-tabs">
-        @for (tab of roomTabs; track tab.key) {
-          <button
-            type="button"
-            role="tab"
-            [attr.aria-selected]="activeTab() === tab.key"
-            class="room-tab"
-            [class.room-tab--active]="activeTab() === tab.key"
-            (click)="selectRoomTab(tab.key)"
-          >
-            {{ tab.label }}
-          </button>
+<section class="revenue-page">
+  <!-- Header & Time Controls -->
+  <header class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Thống kê Doanh thu</h1>
+      <p class="page-subtitle">
+        Dữ liệu tài chính thời gian thực từ các đơn hàng đã thanh toán
+        @if (overview(); as ov) {
+          • Kỳ hiện tại: <strong>{{ ov.nhanKy }}</strong>
         }
-      </div>
+      </p>
+    </div>
 
-      <!-- Studio Card + Next Studio -->
-      <div class="seating-layout">
-        <div class="studio-card">
-          <div class="studio-header">
-            <div class="studio-title-wrap">
-              <span class="material-symbols-outlined studio-icon" aria-hidden="true">
-                meeting_room
+    <div class="header-actions">
+      <a routerLink="/admin/thanh-toan" class="secondary-btn">
+        <span class="material-symbols-outlined">receipt_long</span>
+        <span>Đối soát giao dịch</span>
+      </a>
+      <button type="button" class="secondary-btn" (click)="exportCsv()" [disabled]="!overview()">
+        <span class="material-symbols-outlined">download</span>
+        <span>Xuất CSV</span>
+      </button>
+      <button type="button" class="primary-btn" (click)="loadData()" [disabled]="isLoading()">
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Period Switcher + Custom Date Range -->
+  <section class="period-bar" aria-label="Bộ lọc thời gian thống kê">
+    <div class="period-pills" role="tablist">
+      @for (opt of periodOptions; track opt.key) {
+        <button
+          type="button"
+          class="period-pill"
+          [class.active]="selectedPeriod() === opt.key"
+          (click)="selectPeriod(opt.key)"
+        >
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
+    <div class="custom-range">
+      <input
+        type="date"
+        aria-label="Từ ngày"
+        [ngModel]="customFrom()"
+        (ngModelChange)="customFrom.set($event)"
+      />
+      <span class="range-sep">→</span>
+      <input
+        type="date"
+        aria-label="Đến ngày"
+        [ngModel]="customTo()"
+        (ngModelChange)="customTo.set($event)"
+      />
+      <button type="button" class="apply-range-btn" (click)="applyCustomRange()" [disabled]="isLoading()">
+        Lọc kỳ
+      </button>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (isLoading() && !overview()) {
+    <div class="loading-box">
+      <span class="material-symbols-outlined spin">progress_activity</span>
+      <span>Đang tổng hợp dữ liệu doanh thu từ hệ thống...</span>
+    </div>
+  } @else if (overview(); as ov) {
+    <!-- 4 Executive KPI Cards -->
+    <section class="kpi-grid" aria-label="Chỉ số doanh thu chính">
+      <article class="kpi-card kpi-card--highlight">
+        <div class="kpi-head">
+          <span class="kpi-label">Tổng thực thu (Net)</span>
+          <span
+            class="trend-pill tabular-nums"
+            [class.trend-pill--up]="(ov.kpi.tangTruongThucThu ?? 0) >= 0"
+            [class.trend-pill--down]="(ov.kpi.tangTruongThucThu ?? 0) < 0"
+          >
+            {{ formatTrend(ov.kpi.tangTruongThucThu) }}
+          </span>
+        </div>
+        <strong class="kpi-value tabular-nums">{{ formatCurrency(ov.kpi.tongThucThu) }}</strong>
+        <span class="kpi-sub tabular-nums">
+          <b>{{ ov.kpi.tongDonThanhCong }}</b> đơn thành công
+          @if (ov.kpi.tangTruongThucThu !== null) {
+            • Kỳ trước: {{ formatCurrency(ov.kpi.kyTruocThucThu) }}
+          }
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Doanh thu Vé &amp; Số vé bán</span>
+          <span
+            class="trend-pill tabular-nums"
+            [class.trend-pill--up]="(ov.kpi.tangTruongVe ?? 0) >= 0"
+            [class.trend-pill--down]="(ov.kpi.tangTruongVe ?? 0) < 0"
+          >
+            {{ formatTrend(ov.kpi.tangTruongVe) }}
+          </span>
+        </div>
+        <strong class="kpi-value tabular-nums">{{ formatCurrency(ov.kpi.doanhThuVe) }}</strong>
+        <span class="kpi-sub tabular-nums">
+          <b>{{ ov.kpi.tongVeDaBan }}</b> vé • Chiếm <b>{{ ov.kpi.tyTrongVe }}%</b> doanh thu gộp
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Bắp nước, Quà tặng &amp; Combo</span>
+          <span class="kpi-tag tabular-nums">{{ ov.kpi.tyTrongSanPham }}%</span>
+        </div>
+        <strong class="kpi-value kpi-value--secondary tabular-nums">{{ formatCurrency(ov.kpi.doanhThuSanPham) }}</strong>
+        <span class="kpi-sub tabular-nums">
+          <b>{{ ov.kpi.soDonCoBapNuoc }}</b> đơn kèm sản phẩm ({{ ov.kpi.tyLeKemBapNuoc }}% đơn hàng)
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Giá trị TB / đơn (AOV)</span>
+          <span class="kpi-tag tabular-nums">Lấp đầy {{ ov.kpi.tyLeLapDayTrungBinh }}%</span>
+        </div>
+        <strong class="kpi-value tabular-nums">{{ formatCurrency(ov.kpi.giaTriTrungBinhDon) }}</strong>
+        <span class="kpi-sub tabular-nums">
+          Giảm KM: <b>{{ formatCurrency(ov.kpi.tongGiamGia) }}</b> • Hủy/hoàn: <b class="text-danger">{{ ov.kpi.soDonHuyHoan }}</b>
+        </span>
+      </article>
+    </section>
+
+    <!-- Main 2-Column Dashboard Grid -->
+    <div class="dashboard-grid">
+      <!-- Left Column (8 cols) -->
+      <div class="center-col">
+        <!-- Interactive Revenue Trend Chart -->
+        <section class="surface-card" aria-label="Biểu đồ doanh thu theo thời gian">
+          <header class="card-header">
+            <div>
+              <h2 class="section-title">
+                Biểu đồ doanh thu theo {{ ov.groupBy === 'month' ? 'tháng' : 'ngày' }}
+              </h2>
+              <p class="card-sub">Di chuột vào từng cột để xem chi tiết vé, bắp nước và khuyến mãi</p>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item">
+                <span class="legend-dot legend-dot--ticket"></span>
+                <span>Tiền vé</span>
               </span>
-              <span class="studio-title">{{ currentRoom().roomName }}</span>
+              <span class="legend-item">
+                <span class="legend-dot legend-dot--product"></span>
+                <span>Bắp nước &amp; Quà</span>
+              </span>
             </div>
-            <span class="studio-time">{{ currentRoom().showtimeLabel }}</span>
+          </header>
+
+          @if (activeChartPoint(); as pt) {
+            <div class="chart-inspect-bar tabular-nums">
+              <span class="inspect-date">
+                <span class="material-symbols-outlined">calendar_today</span>
+                <strong>{{ pt.fullLabel }}</strong>
+              </span>
+              <span class="inspect-metric">Thực thu: <b class="text-primary">{{ formatCurrency(pt.thucThu) }}</b></span>
+              <span class="inspect-metric">Vé: <b>{{ formatCurrency(pt.doanhThuVe) }}</b> ({{ pt.soVe }} vé)</span>
+              <span class="inspect-metric">Sản phẩm: <b class="text-secondary">{{ formatCurrency(pt.doanhThuSanPham) }}</b></span>
+              @if (pt.tienGiam > 0) {
+                <span class="inspect-metric">KM: <b class="text-danger">-{{ formatCurrency(pt.tienGiam) }}</b></span>
+              }
+              <span class="inspect-metric">{{ pt.soDon }} đơn</span>
+            </div>
+          }
+
+          <div class="svg-chart-wrap">
+            <svg
+              [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight"
+              class="revenue-svg"
+              role="img"
+              aria-label="Biểu đồ cột doanh thu vé và sản phẩm"
+            >
+              <!-- Horizontal Gridlines & Y Labels -->
+              @for (tick of yAxisTicks(); track tick.value) {
+                <line
+                  [attr.x1]="padLeft"
+                  [attr.x2]="chartWidth - padRight"
+                  [attr.y1]="tick.y"
+                  [attr.y2]="tick.y"
+                  class="grid-line"
+                ></line>
+                <text
+                  [attr.x]="padLeft - 8"
+                  [attr.y]="tick.y + 4"
+                  text-anchor="end"
+                  class="axis-text tabular-nums"
+                >
+                  {{ tick.label }}
+                </text>
+              }
+
+              <!-- Stacked Bars -->
+              @for (bar of chartBars(); track bar.point.key) {
+                <g
+                  class="bar-group"
+                  [class.bar-group--active]="hoveredBarIndex() === bar.index"
+                  (mouseenter)="hoveredBarIndex.set(bar.index)"
+                  (mouseleave)="hoveredBarIndex.set(null)"
+                >
+                  <!-- Invisible hover hit area -->
+                  <rect
+                    [attr.x]="bar.x - 4"
+                    [attr.y]="padTop"
+                    [attr.width]="bar.barWidth + 8"
+                    [attr.height]="chartHeight - padTop - padBottom"
+                    fill="transparent"
+                  ></rect>
+
+                  <!-- Ticket Revenue Segment -->
+                  @if (bar.ticketHeight > 0) {
+                    <rect
+                      [attr.x]="bar.x"
+                      [attr.y]="bar.ticketY"
+                      [attr.width]="bar.barWidth"
+                      [attr.height]="bar.ticketHeight"
+                      rx="3"
+                      class="bar-ticket"
+                    ></rect>
+                  }
+
+                  <!-- Concession Revenue Segment -->
+                  @if (bar.productHeight > 0) {
+                    <rect
+                      [attr.x]="bar.x"
+                      [attr.y]="bar.productY"
+                      [attr.width]="bar.barWidth"
+                      [attr.height]="bar.productHeight"
+                      rx="3"
+                      class="bar-product"
+                    ></rect>
+                  }
+
+                  <!-- X-Axis Labels -->
+                  @if (bar.showLabel) {
+                    <text
+                      [attr.x]="bar.x + bar.barWidth / 2"
+                      [attr.y]="chartHeight - 10"
+                      text-anchor="middle"
+                      class="axis-text tabular-nums"
+                    >
+                      {{ bar.point.label }}
+                    </text>
+                  }
+                </g>
+              }
+            </svg>
           </div>
+        </section>
 
-          <div class="studio-body">
-            <!-- Movie Poster -->
-            <div class="studio-poster">
-              <img
-                [src]="currentRoom().posterUrl"
-                [alt]="'Poster phim ' + currentRoom().movieTitle"
-                class="poster-img"
-              />
-              <div class="poster-overlay">
-                <p class="poster-title">{{ currentRoom().movieTitle }}</p>
-                <p class="poster-duration">{{ currentRoom().durationLabel }}</p>
-              </div>
+        <!-- Hero Top Movie Spotlight + Movie Revenue Table -->
+        <section class="surface-card" aria-label="Xếp hạng doanh thu theo phim">
+          <header class="card-header">
+            <div>
+              <h2 class="section-title">Doanh thu theo Phim</h2>
+              <p class="card-sub">Xếp hạng phim có doanh thu thực thu cao nhất trong kỳ</p>
             </div>
+            <a routerLink="/admin/phim" class="link-btn">Quản lý phim →</a>
+          </header>
 
-            <!-- Visual 5x8 Seat Matrix -->
-            <div class="seat-map-panel">
-              <div class="screen-wrap">
-                <div class="screen-bar"></div>
-                <span class="screen-label">Màn hình chiếu</span>
-              </div>
+          @if (currentHero(); as hero) {
+            <div class="hero-banner">
+              @if (hero.anhNen || hero.poster) {
+                <img
+                  [src]="resolveImageUrl(hero.anhNen || hero.poster)"
+                  [alt]="hero.tenPhim"
+                  class="hero-bg"
+                />
+              }
+              <div class="hero-scrim"></div>
+              <div class="hero-content">
+                <div class="hero-info">
+                  <span class="hero-eyebrow">TOP #{{ heroIndex() + 1 }} DOANH THU TRONG KỲ</span>
+                  <h3 class="hero-movie-title">{{ hero.tenPhim }}</h3>
+                  <p class="hero-figure tabular-nums">{{ formatCurrency(hero.tongDoanhThu) }}</p>
+                  <p class="hero-subtitle tabular-nums">
+                    {{ hero.soVeDaBan }} vé • {{ hero.soDon }} đơn • {{ hero.tyTrongDoanhThu }}% tổng doanh thu • Lấp đầy {{ hero.tyLeLapDay }}%
+                  </p>
+                </div>
 
-              <div class="seat-matrix" role="img" [attr.aria-label]="'Sơ đồ ghế ' + currentRoom().roomName">
-                @for (seat of currentRoom().seats; track $index) {
-                  <span
-                    class="seat-cell"
-                    [class.seat-cell--sold]="seat === 'sold'"
-                    [class.seat-cell--holding]="seat === 'holding'"
-                    [class.seat-cell--empty]="seat === 'empty'"
-                    [title]="getSeatLabel($index, seat)"
-                  ></span>
+                @if (topPhims().length > 1) {
+                  <div class="hero-nav">
+                    <button type="button" class="hero-arrow-btn" aria-label="Phim trước" (click)="prevHero()">
+                      <span class="material-symbols-outlined">chevron_left</span>
+                    </button>
+                    <button type="button" class="hero-arrow-btn" aria-label="Phim tiếp theo" (click)="nextHero()">
+                      <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                  </div>
                 }
               </div>
+            </div>
 
-              <div class="seat-legend">
-                <span class="legend-item">
-                  <span class="legend-swatch seat-cell--empty"></span>
-                  <span>Trống</span>
-                </span>
-                <span class="legend-item">
-                  <span class="legend-swatch seat-cell--sold"></span>
-                  <span>Đã bán</span>
-                </span>
-                <span class="legend-item">
-                  <span class="legend-swatch seat-cell--holding"></span>
-                  <span>Đang giữ</span>
+            <div class="table-scroll">
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    <th>Phim</th>
+                    <th class="text-right">Vé bán</th>
+                    <th class="text-right">Tiền vé</th>
+                    <th class="text-right">Bắp nước</th>
+                    <th class="text-right">Tổng thực thu</th>
+                    <th class="text-right">Tỷ trọng</th>
+                  </tr>
+                </thead>
+                <tbody class="tabular-nums">
+                  @for (m of topPhims(); track m.phimId; let idx = $index) {
+                    <tr (click)="heroIndex.set(idx)" [class.row-selected]="heroIndex() === idx">
+                      <td>
+                        <div class="movie-cell">
+                          <span class="rank-num">#{{ idx + 1 }}</span>
+                          @if (m.poster) {
+                            <img [src]="resolveImageUrl(m.poster)" [alt]="m.tenPhim" class="mini-poster" />
+                          }
+                          <div class="movie-cell-info">
+                            <strong>{{ m.tenPhim }}</strong>
+                            <span>{{ m.soSuatChieu }} suất chiếu • Lấp đầy {{ m.tyLeLapDay }}%</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="text-right">{{ m.soVeDaBan }}</td>
+                      <td class="text-right">{{ formatCurrency(m.doanhThuVe) }}</td>
+                      <td class="text-right">{{ formatCurrency(m.doanhThuSanPham) }}</td>
+                      <td class="text-right"><strong>{{ formatCurrency(m.tongDoanhThu) }}</strong></td>
+                      <td class="text-right">
+                        <span class="share-pill">{{ m.tyTrongDoanhThu }}%</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="empty-note">Chưa có giao dịch thanh toán thành công nào trong khoảng thời gian đã chọn.</p>
+          }
+        </section>
+
+        <!-- Live Room Seat Map Report -->
+        <section class="surface-card" aria-label="Báo cáo sơ đồ ghế phòng chiếu thực tế">
+          <header class="card-header">
+            <div>
+              <h2 class="section-title">Sơ đồ lấp đầy phòng chiếu trực tiếp</h2>
+              <p class="card-sub">Tình trạng ghế thực tế của suất chiếu gần nhất tại từng phòng</p>
+            </div>
+            <a routerLink="/admin/suat-chieu" class="link-btn">Quản lý suất chiếu →</a>
+          </header>
+
+          @if (rooms().length > 0 && currentRoom(); as room) {
+            <div class="room-tabs" role="tablist">
+              @for (r of rooms(); track r.phongChieuId; let idx = $index) {
+                <button
+                  type="button"
+                  class="room-tab"
+                  [class.room-tab--active]="selectedRoomIndex() === idx"
+                  (click)="selectRoom(idx)"
+                >
+                  <span>{{ r.tenPhong }}</span>
+                  <span class="room-pct tabular-nums">{{ r.tyLeLapDay }}%</span>
+                </button>
+              }
+            </div>
+
+            <div class="studio-card">
+              <div class="studio-header">
+                <div class="studio-title-wrap">
+                  <span class="material-symbols-outlined studio-icon">meeting_room</span>
+                  <span class="studio-title">{{ room.tenPhong }}</span>
+                  <span class="live-pill" [class.live-pill--upcoming]="room.laSuatSapChieu">
+                    {{ room.laSuatSapChieu ? 'Suất sắp/đang chiếu' : 'Suất gần nhất' }}
+                  </span>
+                </div>
+                <span class="studio-time tabular-nums">
+                  {{ formatDateTime(room.thoiGianBatDau) }} • Doanh thu suất: <b>{{ formatCurrency(room.doanhThuSuat) }}</b>
                 </span>
               </div>
+
+              <div class="studio-body">
+                <div class="studio-poster">
+                  @if (room.poster) {
+                    <img [src]="resolveImageUrl(room.poster)" [alt]="room.tenPhim" class="poster-img" />
+                  } @else {
+                    <div class="poster-fallback">
+                      <span class="material-symbols-outlined">movie</span>
+                    </div>
+                  }
+                  <div class="poster-overlay">
+                    <p class="poster-title">{{ room.tenPhim }}</p>
+                    <p class="poster-duration tabular-nums">
+                      {{ room.soGheDaBan }}/{{ room.tongSoGhe }} ghế ({{ room.tyLeLapDay }}%)
+                    </p>
+                  </div>
+                </div>
+
+                <div class="seat-map-panel">
+                  <div class="screen-wrap">
+                    <div class="screen-bar"></div>
+                    <span class="screen-label">Màn hình chiếu ({{ room.soHang }} hàng × {{ room.soCot }} cột)</span>
+                  </div>
+
+                  <div
+                    class="seat-matrix"
+                    [style.grid-template-columns]="getRoomGridColumns(room.soCot)"
+                  >
+                    @for (seat of room.gheList; track seat.tenGhe) {
+                      <span
+                        class="seat-cell"
+                        [class.seat-cell--sold]="seat.trangThai === 'sold'"
+                        [class.seat-cell--holding]="seat.trangThai === 'holding'"
+                        [class.seat-cell--empty]="seat.trangThai === 'empty'"
+                        [class.seat-cell--disabled]="seat.trangThai === 'disabled'"
+                        [title]="getSeatTitle(seat)"
+                      ></span>
+                    }
+                  </div>
+
+                  <div class="seat-legend tabular-nums">
+                    <span class="legend-item">
+                      <span class="legend-swatch seat-cell--empty"></span>
+                      <span>Trống ({{ room.soGheTrong }})</span>
+                    </span>
+                    <span class="legend-item">
+                      <span class="legend-swatch seat-cell--sold"></span>
+                      <span>Đã bán ({{ room.soGheDaBan }})</span>
+                    </span>
+                    <span class="legend-item">
+                      <span class="legend-swatch seat-cell--holding"></span>
+                      <span>Đang giữ ({{ room.soGheDangGiu }})</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          } @else {
+            <p class="empty-note">Chưa có phòng chiếu hoạt động để hiển thị sơ đồ ghế.</p>
+          }
+        </section>
+      </div>
+
+      <!-- Right Column (4 cols) -->
+      <aside class="right-col">
+        <!-- Revenue Composition Donut -->
+        <article class="surface-card">
+          <header class="card-header">
+            <h2 class="section-title">Cơ cấu Doanh thu</h2>
+            <span class="muted-label">{{ ov.nhanKy }}</span>
+          </header>
+
+          <div class="donut-wrap">
+            <svg viewBox="0 0 120 120" class="donut-svg" role="img" aria-label="Tỷ trọng doanh thu vé và bắp nước">
+              <circle cx="60" cy="60" r="46" class="donut-track"></circle>
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                class="donut-progress"
+                [attr.stroke-dasharray]="donutCircumference"
+                [attr.stroke-dashoffset]="ticketDonutDashoffset()"
+              ></circle>
+            </svg>
+            <div class="donut-center tabular-nums">
+              <span class="donut-total">{{ ov.kpi.tyTrongVe }}%</span>
+              <span class="muted-label">Từ bán vé</span>
             </div>
           </div>
-        </div>
 
-        <!-- Next Studio Button -->
-        <button type="button" class="next-studio-btn" (click)="nextRoom()">
-          <span class="next-studio-label">Phòng tiếp theo</span>
-          <span class="next-studio-circle">
-            <span class="material-symbols-outlined">chevron_right</span>
-          </span>
-        </button>
-      </div>
-    </section>
-  </div>
+          <div class="composition-rows tabular-nums">
+            <div class="comp-row">
+              <span class="comp-label">
+                <span class="legend-dot legend-dot--ticket"></span>
+                <span>Tiền vé ({{ ov.kpi.tyTrongVe }}%)</span>
+              </span>
+              <strong>{{ formatCurrency(ov.kpi.doanhThuVe) }}</strong>
+            </div>
+            <div class="comp-row">
+              <span class="comp-label">
+                <span class="legend-dot legend-dot--product"></span>
+                <span>Bắp nước &amp; Quà ({{ ov.kpi.tyTrongSanPham }}%)</span>
+              </span>
+              <strong>{{ formatCurrency(ov.kpi.doanhThuSanPham) }}</strong>
+            </div>
+            <div class="comp-row comp-row--discount">
+              <span class="comp-label">
+                <span class="material-symbols-outlined">redeem</span>
+                <span>Giảm giá khuyến mãi</span>
+              </span>
+              <strong class="text-danger">-{{ formatCurrency(ov.kpi.tongGiamGia) }}</strong>
+            </div>
+            <div class="comp-row comp-row--net">
+              <span>Thực thu ròng (Net)</span>
+              <strong>{{ formatCurrency(ov.kpi.tongThucThu) }}</strong>
+            </div>
+          </div>
+        </article>
 
-  <!-- Right Column (4 cols) -->
-  <aside class="right-col">
-    <!-- Bestselling Movie -->
-    <article class="surface-card">
-      <header class="card-header">
-        <h2 class="section-title">Phim bán chạy</h2>
-        <span class="muted-label">{{ bestseller.period }}</span>
-      </header>
+        <!-- Payment Methods Breakdown -->
+        <article class="surface-card">
+          <header class="card-header">
+            <h2 class="section-title">Kênh thanh toán</h2>
+            <a routerLink="/admin/thanh-toan" class="link-btn">Đối soát</a>
+          </header>
 
-      <div class="bestseller-poster">
-        <img
-          [src]="bestseller.posterUrl"
-          [alt]="'Poster phim bán chạy nhất ' + bestseller.title"
-          class="poster-img"
-        />
-      </div>
+          @if (paymentMethods().length === 0) {
+            <p class="empty-note">Chưa có giao dịch trong kỳ này.</p>
+          } @else {
+            <div class="pm-list tabular-nums">
+              @for (pm of paymentMethods(); track pm.maPhuongThuc) {
+                <div class="pm-item">
+                  <div class="pm-head">
+                    <span class="pm-name">{{ pm.tenPhuongThuc }}</span>
+                    <strong class="pm-money">{{ formatCurrency(pm.tongTien) }}</strong>
+                  </div>
+                  <div class="pm-track">
+                    <div
+                      class="pm-fill"
+                      [ngClass]="getPaymentColorClass(pm.maPhuongThuc)"
+                      [style.width.%]="pm.tyLe"
+                    ></div>
+                  </div>
+                  <div class="pm-sub">
+                    <span>{{ pm.soGiaoDich }} giao dịch</span>
+                    <span>{{ pm.tyLe }}%</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </article>
 
-      <div class="bestseller-meta">
-        <h3 class="bestseller-title">{{ bestseller.title }}</h3>
-        <p class="bestseller-sub">{{ bestseller.meta }}</p>
-      </div>
+        <!-- Recent Paid Transactions -->
+        <article class="surface-card">
+          <header class="card-header">
+            <h2 class="section-title">Giao dịch thực thu gần đây</h2>
+            <a routerLink="/admin/don-dat-ve" class="link-btn">Tất cả</a>
+          </header>
 
-      <div class="bestseller-stats">
-        <div class="stat-pill">
-          <span class="material-symbols-outlined stat-icon--primary" aria-hidden="true">
-            confirmation_number
-          </span>
-          <span class="mono-val tabular-nums">{{ bestseller.ticketsSold }}</span>
-        </div>
-        <div class="stat-pill">
-          <span class="material-symbols-outlined stat-icon--secondary" aria-hidden="true">
-            payments
-          </span>
-          <span class="mono-val tabular-nums">{{ bestseller.revenue }}</span>
-        </div>
-      </div>
-    </article>
-
-    <!-- Ticket Source Donut Card -->
-    <article class="surface-card">
-      <header class="card-header">
-        <h2 class="section-title">Nguồn đặt vé</h2>
-        <span class="muted-label">{{ ticketSource.period }}</span>
-      </header>
-
-      <div class="donut-wrap">
-        <svg
-          viewBox="0 0 120 120"
-          class="donut-svg"
-          role="img"
-          aria-label="Biểu đồ tỷ lệ vé online và tại quầy"
-        >
-          <circle cx="60" cy="60" r="46" class="donut-track"></circle>
-          <circle
-            cx="60"
-            cy="60"
-            r="46"
-            class="donut-progress"
-            [attr.stroke-dasharray]="ticketSource.strokeDasharray"
-            [attr.stroke-dashoffset]="ticketSource.strokeDashoffset"
-          ></circle>
-        </svg>
-        <div class="donut-center">
-          <span class="donut-total tabular-nums">{{ ticketSource.totalTickets }}</span>
-          <span class="muted-label">Tổng vé</span>
-        </div>
-      </div>
-
-      <div class="source-breakdown">
-        <div class="source-item">
-          <span class="source-label">
-            <span class="source-dot source-dot--primary"></span>
-            <span>Vé Online</span>
-          </span>
-          <span class="mono-val tabular-nums">{{ ticketSource.onlineText }}</span>
-        </div>
-        <div class="source-item">
-          <span class="source-label">
-            <span class="source-dot source-dot--muted"></span>
-            <span>Tại quầy</span>
-          </span>
-          <span class="mono-val tabular-nums">{{ ticketSource.counterText }}</span>
-        </div>
-      </div>
-
-      <a routerLink="/admin/don-dat-ve" class="secondary-btn">Xem chi tiết</a>
-    </article>
-  </aside>
-</main>
+          @if (recentOrders().length === 0) {
+            <p class="empty-note">Chưa có đơn hàng đã thanh toán trong kỳ này.</p>
+          } @else {
+            <div class="tx-list tabular-nums">
+              @for (tx of recentOrders(); track tx.donHangId) {
+                <div class="tx-item">
+                  <div class="tx-main">
+                    <div class="tx-top">
+                      <span class="mono tx-code">{{ tx.maDonHang }}</span>
+                      <span class="tx-method">{{ tx.phuongThuc }}</span>
+                    </div>
+                    <strong class="tx-movie">{{ tx.tenPhim }}</strong>
+                    <span class="tx-meta">{{ tx.tenKhachHang }} • {{ tx.soVe }} vé • {{ formatDateTime(tx.thoiGianThanhToan) }}</span>
+                  </div>
+                  <strong class="tx-amount">{{ formatCurrency(tx.tongThanhToan) }}</strong>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      </aside>
+    </div>
+  }
+</section>

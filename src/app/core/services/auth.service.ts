@@ -9,6 +9,8 @@ import {
   AuthLoginResponse,
   ClientUserProfile,
   CustomerRegisterRequest,
+  GoogleAuthConfig,
+  GoogleAuthRequest,
 } from '../models/auth.model';
 import { ApiService } from './api.service';
 
@@ -96,6 +98,29 @@ export class AuthService {
     return this.api.post<AuthLoginResponse>('auth/register', payload).pipe(
       tap((res) => {
         this.persistClientSession(res);
+      })
+    );
+  }
+
+  getGoogleAuthConfig(): Observable<GoogleAuthConfig> {
+    return this.api.get<GoogleAuthConfig>('auth/google/config');
+  }
+
+  authenticateWithGoogle(payload: GoogleAuthRequest): Observable<AuthLoginResponse> {
+    return this.api.post<AuthLoginResponse>('auth/google', payload).pipe(
+      tap((res) => {
+        if ((res.vaiTro || '').toLowerCase() === 'admin') {
+          this.persistAdminSession({
+            accessToken: res.accessToken,
+            expiresAt: res.expiresAt,
+            taiKhoanId: res.taiKhoanId,
+            tenDangNhap: res.tenDangNhap,
+            email: res.email,
+            vaiTro: res.vaiTro,
+          });
+        } else {
+          this.persistClientSession(res);
+        }
       })
     );
   }

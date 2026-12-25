@@ -573,48 +573,149 @@
         <!-- TAB 4: KHO ƯU ĐÃI -->
         @if (activeTab() === 'promos') {
           <section class="tab-panel anim-tab-in" aria-label="Kho ưu đãi và mã giảm giá">
-            <div class="card-head">
-              <h2>Kho ưu đãi đang mở</h2>
-              <p>Sao chép mã giảm giá còn hiệu lực để áp dụng khi đặt vé tại Aura Cinema.</p>
+            <div class="promos-head-bar">
+              <div class="card-head">
+                <h2>Kho ưu đãi thành viên</h2>
+                <p>
+                  Hôm nay: <strong class="tabular-nums">{{ todayContextLabel() }}</strong> • Toàn bộ đặc quyền thành viên đã được mở khóa cho tài khoản của bạn.
+                </p>
+              </div>
+              <a routerLink="/khuyen-mai" class="btn-secondary promo-all-link">
+                <span class="material-symbols-outlined">local_offer</span>
+                <span>Xem trang Khuyến mãi &amp; Quà tặng</span>
+              </a>
             </div>
 
-            @if (promos().length === 0) {
+            @if (promos().length > 0) {
+              <div class="promo-filter-row" role="tablist" aria-label="Lọc trạng thái ưu đãi">
+                <button
+                  type="button"
+                  class="promo-filter-pill"
+                  [class.promo-filter-pill--active]="promoFilter() === 'all'"
+                  (click)="promoFilter.set('all')"
+                >
+                  Tất cả ({{ promos().length }})
+                </button>
+                <button
+                  type="button"
+                  class="promo-filter-pill"
+                  [class.promo-filter-pill--active]="promoFilter() === 'copyable'"
+                  (click)="promoFilter.set('copyable')"
+                >
+                  Có thể sao chép ({{ copyablePromosCount() }})
+                </button>
+                <button
+                  type="button"
+                  class="promo-filter-pill"
+                  [class.promo-filter-pill--active]="promoFilter() === 'locked'"
+                  (click)="promoFilter.set('locked')"
+                >
+                  Chưa đúng ngày / Sắp mở ({{ lockedPromosCount() }})
+                </button>
+              </div>
+            }
+
+            @if (filteredPromos().length === 0) {
               <div class="empty-box">
                 <span class="material-symbols-outlined empty-icon">local_offer</span>
-                <h3>Hiện chưa có chương trình khuyến mãi đang mở</h3>
-                <p>Hãy quay lại sau để săn các mã giảm giá vé &amp; combo bắp nước hấp dẫn dành riêng cho thành viên Aura Club!</p>
+                <h3>Không có mã ưu đãi nào trong mục này</h3>
+                <p>Hãy chuyển sang mục khác hoặc quay lại sau để săn các mã giảm giá vé &amp; combo bắp nước hấp dẫn!</p>
               </div>
             } @else {
               <div class="promos-grid">
-                @for (km of promos(); track km.khuyenMaiId; let i = $index) {
-                  <article class="promo-card" [style.--i]="i">
+                @for (km of filteredPromos(); track km.khuyenMaiId; let i = $index) {
+                  @let canCopy = km.coTheSaoChep !== false;
+                  <article
+                    class="promo-card"
+                    [class.promo-card--open]="canCopy"
+                    [class.promo-card--locked]="!canCopy"
+                    [style.--i]="i"
+                  >
                     <div class="promo-card-top">
                       <div class="promo-code-row">
-                        <span class="promo-code-pill">{{ km.maKhuyenMai }}</span>
+                        @if (canCopy) {
+                          <span class="promo-status-tag promo-status-tag--open">
+                            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                            <span>Có thể sao chép</span>
+                          </span>
+                        } @else {
+                          <span class="promo-status-tag promo-status-tag--locked">
+                            <span class="material-symbols-outlined" aria-hidden="true">lock_clock</span>
+                            <span>{{ getPromoLockBadge(km) }}</span>
+                          </span>
+                        }
                         <span class="promo-exp tabular-nums">HSD: {{ formatDateOnlyVN(km.ngayKetThuc) }}</span>
                       </div>
-                      <span class="promo-discount-badge">{{ formatPromoDiscount(km) }}</span>
+
+                      <span class="promo-discount-badge tabular-nums">{{ formatPromoDiscount(km) }}</span>
                       <h3 class="promo-title">{{ km.tenKhuyenMai }}</h3>
                       <p class="promo-cond">{{ km.moTaDieuKien }}</p>
+
+                      @if (km.chiDanhChoThanhVien || km.nhanThuApDung || km.ngayApDungDacBiet) {
+                        <div class="promo-rule-chips">
+                          @if (km.chiDanhChoThanhVien) {
+                            <span class="promo-rchip promo-rchip--member">
+                              <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                              Đặc quyền thành viên
+                            </span>
+                          }
+                          @if (km.nhanThuApDung) {
+                            <span class="promo-rchip promo-rchip--day">
+                              <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+                              {{ km.nhanThuApDung }}
+                            </span>
+                          }
+                          @if (km.ngayApDungDacBiet) {
+                            <span class="promo-rchip promo-rchip--special tabular-nums">
+                              <span class="material-symbols-outlined" aria-hidden="true">event</span>
+                              Ngày {{ formatDateOnlyVN(km.ngayApDungDacBiet) }}
+                            </span>
+                          }
+                        </div>
+                      }
+
+                      @if (!canCopy && km.lyDoKhoa) {
+                        <div class="promo-lock-note">
+                          <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+                          <span>{{ km.lyDoKhoa }}</span>
+                        </div>
+                      }
                     </div>
 
-                    <button
-                      type="button"
-                      class="promo-copy-btn"
-                      [class.promo-copy-btn--copied]="copiedPromoCode() === km.maKhuyenMai"
-                      (click)="copyPromoCode(km.maKhuyenMai)"
-                    >
-                      <span class="material-symbols-outlined">
-                        {{ copiedPromoCode() === km.maKhuyenMai ? 'check' : 'content_copy' }}
+                    <div class="promo-card-foot">
+                      <span class="promo-code-pill" [class.promo-code-pill--masked]="!canCopy">
+                        @if (!canCopy) {
+                          <span class="material-symbols-outlined promo-lock-ic" aria-hidden="true">lock</span>
+                        }
+                        <span>{{ km.maKhuyenMai }}</span>
                       </span>
-                      <span>
-                        {{
-                          copiedPromoCode() === km.maKhuyenMai
-                            ? 'Đã sao chép ' + km.maKhuyenMai
-                            : 'Sao chép mã'
-                        }}
-                      </span>
-                    </button>
+
+                      @if (canCopy) {
+                        <button
+                          type="button"
+                          class="promo-copy-btn"
+                          [class.promo-copy-btn--copied]="copiedPromoCode() === km.maKhuyenMai"
+                          (click)="copyPromoCode(km)"
+                        >
+                          <span class="material-symbols-outlined">
+                            {{ copiedPromoCode() === km.maKhuyenMai ? 'check' : 'content_copy' }}
+                          </span>
+                          <span>
+                            {{ copiedPromoCode() === km.maKhuyenMai ? 'Đã sao chép' : 'Sao chép mã' }}
+                          </span>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="promo-copy-btn promo-copy-btn--locked"
+                          disabled
+                          [title]="km.lyDoKhoa || 'Chưa đủ điều kiện sao chép'"
+                        >
+                          <span class="material-symbols-outlined">lock</span>
+                          <span>Đã khóa</span>
+                        </button>
+                      }
+                    </div>
                   </article>
                 }
               </div>

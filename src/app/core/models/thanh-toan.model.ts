@@ -11,6 +11,7 @@ export interface InitPaymentRequest {
   emailNguoiNhan: string;
   phuongThuc: 'momo' | 'zalopay' | 'atm' | 'card';
   useMoMoSandbox: boolean;
+  maKhuyenMai?: string | null;
   concessions: CheckoutConcessionItemPayload[];
 }
 
@@ -21,6 +22,8 @@ export interface InitPaymentResponse {
   phuongThuc: string;
   tongTienVe: number;
   tongTienSanPham: number;
+  tienGiam?: number;
+  maKhuyenMai?: string | null;
   tongThanhToan: number;
   soGiayConLai: number;
   mode: 'momo_redirect' | 'embedded_gateway';

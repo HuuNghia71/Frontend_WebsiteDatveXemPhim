@@ -252,6 +252,19 @@
                         <span>• Tối đa {{ formatCurrency(item.giamToiDa) }}đ</span>
                       }
                     </div>
+                    @if (item.chiDanhChoThanhVien || item.thuApDung || item.ngayApDungDacBiet) {
+                      <div class="rule-tags">
+                        @if (item.chiDanhChoThanhVien) {
+                          <span class="rule-tag rule-tag--member">Chỉ thành viên</span>
+                        }
+                        @if (item.thuApDung) {
+                          <span class="rule-tag rule-tag--day">Chỉ {{ formatWeekdaysCompact(item.thuApDung) }}</span>
+                        }
+                        @if (item.ngayApDungDacBiet) {
+                          <span class="rule-tag rule-tag--special">Ngày {{ formatDateOnly(item.ngayApDungDacBiet) }}</span>
+                        }
+                      </div>
+                    }
                   </div>
                 </td>
 
@@ -617,6 +630,58 @@
                   <strong>{{ formTrangThai() ? 'Đang bật (Cho phép áp dụng)' : 'Tạm ngưng (Ẩn với khách)' }}</strong>
                 </span>
               </label>
+            </div>
+          </div>
+
+          <!-- Ràng buộc sao chép & áp dụng (Thành viên / Thứ trong tuần / Ngày đặc biệt) -->
+          <div class="constraints-box">
+            <div class="label-with-presets">
+              <span class="field-label">Ràng buộc nhận / sao chép mã</span>
+              <div class="quick-presets">
+                <button type="button" class="preset-btn" (click)="setWeekdayPreset([])">Mọi ngày</button>
+                <button type="button" class="preset-btn" (click)="setWeekdayPreset([6, 0])">Cuối tuần (T7-CN)</button>
+                <button type="button" class="preset-btn" (click)="setWeekdayPreset([1, 3])">Happy Day (T2, T4)</button>
+              </div>
+            </div>
+
+            <label class="toggle-card">
+              <input
+                type="checkbox"
+                [ngModel]="formChiDanhChoThanhVien()"
+                (ngModelChange)="formChiDanhChoThanhVien.set($event)"
+              />
+              <span>
+                <strong>Chỉ dành cho thành viên đã đăng nhập</strong> (Khách chưa đăng nhập sẽ bị khóa sao chép mã)
+              </span>
+            </label>
+
+            <div class="field-row">
+              <div class="field-group">
+                <span class="field-sub-label">Chỉ mở sao chép vào các thứ (bỏ trống = mọi ngày)</span>
+                <div class="weekday-chips">
+                  @for (d of weekdayOptions; track d.value) {
+                    <button
+                      type="button"
+                      class="day-chip"
+                      [class.day-chip--active]="formThuApDung().includes(d.value)"
+                      (click)="toggleWeekday(d.value)"
+                    >
+                      {{ d.short }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-sub-label" for="promo-special-date">Chỉ mở vào 1 ngày đặc biệt (tùy chọn)</label>
+                <input
+                  id="promo-special-date"
+                  type="date"
+                  class="field-input tabular-nums"
+                  [ngModel]="formNgayApDungDacBiet()"
+                  (ngModelChange)="formNgayApDungDacBiet.set($event)"
+                />
+              </div>
             </div>
           </div>
         </div>

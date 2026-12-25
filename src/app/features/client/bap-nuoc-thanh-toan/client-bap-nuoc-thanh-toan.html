@@ -262,13 +262,106 @@
                 }
               </div>
 
+              <!-- Promo Code Input & Quick Picker -->
+              <div class="promo-box">
+                <div class="promo-box-head">
+                  <span class="promo-box-label">
+                    <span class="material-symbols-outlined" aria-hidden="true">local_offer</span>
+                    <span>Mã giảm giá</span>
+                  </span>
+                  @if (eligibleQuickPromos().length > 0 && !appliedPromo()) {
+                    <button type="button" class="promo-picker-toggle" (click)="togglePromoPicker()">
+                      <span>{{ showPromoPicker() ? 'Ẩn mã gợi ý' : 'Chọn mã (' + eligibleQuickPromos().length + ')' }}</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">
+                        {{ showPromoPicker() ? 'expand_less' : 'expand_more' }}
+                      </span>
+                    </button>
+                  }
+                </div>
+
+                @if (appliedPromo(); as ap) {
+                  <div class="promo-applied-card">
+                    <div class="promo-applied-info">
+                      <span class="promo-applied-code">
+                        <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+                        <span>{{ ap.maKhuyenMai }}</span>
+                      </span>
+                      <span class="promo-applied-desc">
+                        @if (promoMinOrderWarning()) {
+                          <em class="promo-warn-inline">{{ promoMinOrderWarning() }}</em>
+                        } @else {
+                          Giảm <strong>-{{ formatCurrency(discountAmount()) }}đ</strong> • {{ ap.tenKhuyenMai }}
+                        }
+                      </span>
+                    </div>
+                    <button type="button" class="promo-remove-btn" (click)="removeAppliedPromo()" title="Gỡ mã giảm giá">
+                      <span class="material-symbols-outlined">close</span>
+                    </button>
+                  </div>
+                } @else {
+                  <div class="promo-input-row">
+                    <input
+                      type="text"
+                      class="promo-input"
+                      placeholder="Nhập mã ưu đãi (VD: AURA15)..."
+                      [ngModel]="promoInput()"
+                      (ngModelChange)="onPromoInputChange($event)"
+                      (keydown.enter)="$event.preventDefault(); applyPromoCode()"
+                      [disabled]="isCheckingPromo() || selectedSeats().length === 0"
+                      maxlength="30"
+                      aria-label="Nhập mã giảm giá"
+                    />
+                    <button
+                      type="button"
+                      class="promo-apply-btn"
+                      [disabled]="isCheckingPromo() || !promoInput().trim() || selectedSeats().length === 0"
+                      (click)="applyPromoCode()"
+                    >
+                      {{ isCheckingPromo() ? '...' : 'Áp dụng' }}
+                    </button>
+                  </div>
+
+                  @if (promoError()) {
+                    <p class="promo-err-msg" role="alert">
+                      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                      <span>{{ promoError() }}</span>
+                    </p>
+                  }
+
+                  @if (showPromoPicker() && eligibleQuickPromos().length > 0) {
+                    <div class="promo-quick-list">
+                      @for (qp of eligibleQuickPromos(); track qp.khuyenMaiId) {
+                        <button
+                          type="button"
+                          class="promo-quick-chip"
+                          [disabled]="isCheckingPromo()"
+                          (click)="applyPromoCode(qp.maKhuyenMai)"
+                        >
+                          <span class="qp-code">{{ qp.maKhuyenMai }}</span>
+                          <span class="qp-val tabular-nums">{{ formatQuickPromoTag(qp) }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+
               <!-- Total Row -->
               <div class="summary-total-section">
-                @if (concessionSubtotal() > 0) {
+                @if (concessionSubtotal() > 0 || discountAmount() > 0) {
                   <div class="sub-totals-mini tabular-nums">
                     <span>Tiền vé: {{ formatCurrency(ticketSubtotal()) }}đ</span>
-                    <span>•</span>
-                    <span>Bắp nước: {{ formatCurrency(concessionSubtotal()) }}đ</span>
+                    @if (concessionSubtotal() > 0) {
+                      <span>•</span>
+                      <span>Bắp nước: {{ formatCurrency(concessionSubtotal()) }}đ</span>
+                    }
+                  </div>
+                }
+
+                @if (discountAmount() > 0 && appliedPromo(); as ap) {
+                  <div class="summary-discount-row tabular-nums">
+                    <span>Giảm giá ({{ ap.maKhuyenMai }})</span>
+                    <strong>-{{ formatCurrency(discountAmount()) }}đ</strong>
                   </div>
                 }
 
@@ -518,6 +611,9 @@
                   @if (concessionCount() > 0) {
                     • {{ concessionCount() }} bắp nước
                   }
+                  @if (discountAmount() > 0 && appliedPromo(); as ap) {
+                    • Mã {{ ap.maKhuyenMai }} (-{{ formatCurrency(discountAmount()) }}đ)
+                  }
                 </span>
               </div>
               <div class="recap-right">
@@ -640,6 +736,14 @@
                     {{ item.qty }}× {{ item.name }}{{ last ? '' : ', ' }}
                   }
                 </span>
+              </div>
+            }
+            @if ((completedReceipt()?.tienGiam ?? 0) > 0) {
+              <div class="stub-row">
+                <span class="stub-k">Giảm giá</span>
+                <strong class="stub-v stub-v--highlight tabular-nums">
+                  -{{ formatCurrency(completedReceipt()?.tienGiam ?? 0) }}đ
+                </strong>
               </div>
             }
           </div>
